@@ -1,0 +1,29 @@
+name: Pig auction API validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/pig-price-probe.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect public market response
+        env:
+          EKAPE_API_KEY: ${{ secrets.EKAPE_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os, urllib.request, urllib.parse, xml.etree.ElementTree as ET
+          key=os.environ.get('EKAPE_API_KEY','')
+          if not key: raise SystemExit('Missing EKAPE_API_KEY')
+          params=dict(serviceKey=urllib.parse.unquote(key),startYmd='20261208',endYmd='20261208',skinYn='Y',sexCd='025001',egradeExceptYn='Y')
+          url='https://data.ekape.or.kr/openapi-data/service/user/grade/auct/pigGrade?'+urllib.parse.urlencode(params)
+          try:
+              with urllib.request.urlopen(url,timeout=40) as r: raw=r.read()
+              root=ET.fromstring(raw)
+          except Exception as e:
+              raise SystemExit('API request failed: '+type(e).__name__)
+          print(ET.tostring(root,encoding='unicode').replace(key,'[redacted]')[:20000])
+          PY
