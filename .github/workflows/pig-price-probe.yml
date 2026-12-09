@@ -10,20 +10,22 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect public market response
-        env:
-          EKAPE_API_KEY: ${{ secrets.EKAPE_API_KEY }}
+      - name: Inspect official public page
         run: |
           python - <<'PY'
-          import os, urllib.request, urllib.parse, xml.etree.ElementTree as ET
-          key=os.environ.get('EKAPE_API_KEY','')
-          if not key: raise SystemExit('Missing EKAPE_API_KEY')
-          params=dict(serviceKey=urllib.parse.unquote(key),startYmd='20261208',endYmd='20261208',skinYn='Y',sexCd='025001',egradeExceptYn='Y')
-          url='http://data.ekape.or.kr/openapi-data/service/user/grade/auct/pigGrade?'+urllib.parse.urlencode(params)
-          try:
-              with urllib.request.urlopen(url,timeout=40) as r: raw=r.read()
-              root=ET.fromstring(raw)
-          except Exception as e:
-              raise SystemExit('API request failed: '+type(e).__name__)
-          print(ET.tostring(root,encoding='unicode').replace(key,'[redacted]')[:20000])
+          import urllib.request, re
+          from html import unescape
+          base='https://www.ekapepia.com'
+          for path in ['/robots.txt','/v3/price/auction/period/pig/auctionPrice.do?searchStartDate=2026-12-08&searchEndDate=2026-12-08']:
+              try:
+                  req=urllib.request.Request(base+path,headers={'User-Agent':'Mozilla/5.0'})
+                  with urllib.request.urlopen(req,timeout=30) as r:
+                      raw=r.read().decode('utf-8','replace')
+                      print('HTTP',r.status,'length',len(raw))
+                  if path=='/robots.txt': print(raw[:5000]); continue
+                  for table in re.findall(r'<table\b.*?</table>',raw,re.S|re.I):
+                      print(unescape(re.sub(r'<[^>]+>',' ',table))[:10000])
+                  for line in raw.splitlines():
+                      if 'searchStartDate' in line or 'searchEndDate' in line: print(line[:500])
+              except Exception as e: print(type(e).__name__)
           PY
