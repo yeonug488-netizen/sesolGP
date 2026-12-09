@@ -10,22 +10,28 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect official public page
+      - name: Validate representative price API
+        env:
+          EKAPE_API_KEY: ${{ secrets.EKAPE_API_KEY }}
         run: |
           python - <<'PY'
-          import urllib.request, re
-          from html import unescape
-          base='https://www.ekapepia.com'
-          for path in ['/robots.txt','/v3/price/auction/period/pig/auctionPrice.do?searchStartDate=2026-12-08&searchEndDate=2026-12-08']:
+          import os, urllib.request, urllib.parse, xml.etree.ElementTree as ET
+          key=urllib.parse.unquote(os.environ['EKAPE_API_KEY'].strip())
+          assert key, 'Missing API key'
+          query=urllib.parse.urlencode(dict(serviceKey=key,pageNo=1,numOfRows=10,startYmd='20261208',endYmd='20261208'))
+          for scheme in ['https','http']:
               try:
-                  req=urllib.request.Request(base+path,headers={'User-Agent':'Mozilla/5.0'})
-                  with urllib.request.urlopen(req,timeout=30) as r:
-                      raw=r.read().decode('utf-8','replace')
-                      print('HTTP',r.status,'length',len(raw))
-                  if path=='/robots.txt': print(raw[:5000]); continue
-                  for table in re.findall(r'<table\b.*?</table>',raw,re.S|re.I):
-                      print(unescape(re.sub(r'<[^>]+>',' ',table))[:10000])
-                  for line in raw.splitlines():
-                      if 'searchStartDate' in line or 'searchEndDate' in line: print(line[:500])
-              except Exception as e: print(type(e).__name__)
+                  url=scheme+'://data.ekape.or.kr/openapi-data/service/user/grade/auct/pigRepresentativePrice?'+query
+                  with urllib.request.urlopen(url,timeout=25) as r:
+                      root=ET.fromstring(r.read())
+                  code=root.findtext('.//resultCode')
+                  print(scheme,'resultCode',code)
+                  if code!='00': continue
+                  rows=[(i.findtext('sumYmd'),i.findtext('sableGubn'),i.findtext('costAmt')) for i in root.findall('.//item')]
+                  print(rows)
+                  if any(d=='20261208' and g=='탕박' and int(p)>0 for d,g,p in rows): break
+              except Exception as e:
+                  print(scheme,type(e).__name__)
+          else:
+              raise SystemExit('No valid API response')
           PY
