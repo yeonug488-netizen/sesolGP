@@ -2,10 +2,15 @@ name: Monthly grain and FX data
 on:
   workflow_dispatch:
   schedule:
-    - cron: '30 23 * * 1-6'
+    - cron: '7 0 * * *'
+    - cron: '17 3 * * *'
+    - cron: '37 9 * * *'
   push:
     paths:
       - '.github/workflows/grain-fx.yml'
+concurrency:
+  group: grain-fx-refresh
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -20,22 +25,35 @@ jobs:
       - run: |
           python - <<'PY'
           import yfinance as yf
-          import json, datetime, pathlib
+          import json, datetime, pathlib, time
           path=pathlib.Path('management-prototype/grain-fx.json')
           old=json.loads(path.read_text()) if path.exists() else {}
           result=dict(old)
+          failures=[]
           for key,ticker in [('corn','ZC=F'),('meal','ZM=F'),('fx','KRW=X')]:
               try:
-                  s=yf.Ticker(ticker).history(start='2026-01-01',interval='1d',auto_adjust=False)['Close'].dropna()
+                  for attempt in range(3):
+                      try:
+                          s=yf.Ticker(ticker).history(start='2026-01-01',interval='1d',auto_adjust=False,raise_errors=True)['Close'].dropna()
+                          s=s[s>0]
+                          if s.empty: raise ValueError('empty series')
+                          break
+                      except Exception:
+                          if attempt==2: raise
+                          time.sleep(20*(attempt+1))
                   s=s[s>0]
                   if s.empty: raise ValueError('empty series')
                   rows={}
                   for month,group in s.groupby(s.index.strftime('%Y-%m')):
                       rows[month]={'value':round(float(group.mean()),2),'days':len(group)}
-                  result[key]={'months':rows,'last_date':s.index[-1].strftime('%Y-%m-%d')}
+                  last=s.index[-1].strftime('%Y-%m-%d')
+                  previous=old.get(key,{})
+                  if last < previous.get('last_date',''): raise ValueError('stale series')
+                  result[key]={'months':{**previous.get('months',{}),**rows},'last_date':last,'updated_at':datetime.datetime.now(datetime.timezone.utc).isoformat()}
               except Exception as e:
-                  print(key,e)
-          if not result: raise RuntimeError('No market data')
+                  print(f'::warning::{key}: {e}')
+                  failures.append(key)
+          if failures: raise RuntimeError('Market refresh failed: '+', '.join(failures))
           path.write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
           PY
       - run: |
