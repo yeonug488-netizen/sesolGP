@@ -486,6 +486,7 @@ q('fvYear').onchange=drawVaccines;q('fvMonth').onchange=drawVaccines;q('fsDate')
   const content=node('div',undefined,'farmPrintContent');root.append(content);
   sections.forEach(s=>{
    const block=node('section',undefined,s.wide?'farmPrintSection wide':'farmPrintSection');
+   if(s.newPage)block.classList.add('farmPrintNewPage');
    block.append(node('h2',s.title));
    if(s.note)block.append(node('p',s.note,'farmPrintNote'));
    block.append(snapshotTable(s.table));content.append(block);
@@ -509,6 +510,10 @@ q('fvYear').onchange=drawVaccines;q('fvMonth').onchange=drawVaccines;q('fsDate')
     #farmPrintRoot thead{display:table-header-group}
     #farmPrintRoot tr{break-inside:avoid;page-break-inside:avoid}
     #farmPrintRoot.analytics table td:first-child{white-space:nowrap}
+    #farmPrintRoot.analytics .farmPrintNewPage{break-before:page;page-break-before:always}
+    #farmPrintRoot.analytics .farmPrintNewPage table{table-layout:fixed;width:100%;max-width:100%}
+    #farmPrintRoot.analytics .farmPrintNewPage th:first-child,#farmPrintRoot.analytics .farmPrintNewPage td:first-child{width:12%;white-space:normal}
+    #farmPrintRoot.analytics .farmPrintNewPage td,#farmPrintRoot.analytics .farmPrintNewPage th{padding:1mm 0.6mm}
     #farmPrintRoot.daily .farmPrintContent{display:grid;grid-template-columns:1fr 1fr;gap:3mm 4mm;align-items:start}
     #farmPrintRoot.daily .farmPrintSection{margin:0;break-inside:avoid;page-break-inside:avoid;min-width:0}
     #farmPrintRoot.daily .wide{grid-column:1/-1}
@@ -532,7 +537,7 @@ q('fvYear').onchange=drawVaccines;q('fvMonth').onchange=drawVaccines;q('fsDate')
    ['anBody','생산성적 ('+byId('prodPeriod').selectedOptions[0].textContent+')','prodPeriodNote']
   ];
   if(specs.some(([id])=>!byId(id).rows.length))return alert('생산성적 자료를 불러오는 중입니다. 잠시 후 다시 인쇄해 주세요.');
-  window.printFarmReport({kind:'analytics',title:'새솔GP 생산성적 분석',meta:'분석 기간: '+from+' ~ '+to+'  |  월별 판매실적: '+byId('salesYear').value+'년',sections:specs.map(([id,title,note])=>({title,table:byId(id).closest('table'),note:note?byId(note).textContent:''}))});
+  window.printFarmReport({kind:'analytics',title:'새솔GP 생산성적 분석',meta:'분석 기간: '+from+' ~ '+to+'  |  월별 판매실적: '+byId('salesYear').value+'년',sections:specs.map(([id,title,note])=>({title,table:byId(id).closest('table'),note:note?byId(note).textContent:'',newPage:id==='anBody'&&byId('prodPeriod').value==='week'}))});
  };
 })();
 </script>
