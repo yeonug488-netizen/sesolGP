@@ -78,7 +78,7 @@ sections.forEach(([row,col,title,headers,labels])=>{
  html+='<section class="dailyCard'+(wide?' wide':'')+'"><div class="dailyCardHead"><span class="dailyCardNum">'+esc(title.split(/[ ,]/)[0])+'</span><span class="dailyCardTitle">'+esc(title.replace(/^[0-9]+[,. ]*/,''))+'</span></div><div class="dailyTableWrap"><table class="dailyTable"><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>';
  labels.forEach((label,i)=>{html+='<tr><th>'+esc(label)+'</th>';for(let j=1;j<headers.length;j++){const id=(row+1+i)+'_'+(col+j);html+='<td>'+inputCell(id,title,label,headers[j])+'</td>'}html+='</tr>'});
  if(title==='2,폐사현황'){
-  for(const [sex,label] of [['female','당일 암컷'],['castrated','당일 거세돈']]){
+  for(const [sex,label] of [['female','암컷'],['castrated','수컷']]){
    html+='<tr><th>'+label+'</th><td>—</td><td>—</td><td>—</td>';
    for(const [stage,col,name] of deathSexStages){
     const field='death_'+stage+'_'+sex, value=saved[field]??'';
@@ -98,7 +98,7 @@ if(record?.sheet_data){
  ['판매두수',28,3,['후보돈','자돈','비육돈','모돈도태','웅돈도태']]
  ];
  const fields=groups.flatMap(([group,row,col,names])=>names.map((name,i)=>[group,name,row+'_'+(col+i)]));
- for(const [stage,col,name] of deathSexStages)for(const [sex,label] of [['female','암컷'],['castrated','거세돈']])fields.push(['폐사현황',name+' '+label,'death_'+stage+'_'+sex]);
+ for(const [stage,col,name] of deathSexStages)for(const [sex,label] of [['female','암컷'],['castrated','수컷']])fields.push(['폐사현황',name+' '+label,'death_'+stage+'_'+sex]);
  fields.push(['구매·편입','외부 구매','28_11'],['구매·편입','자체 F1 편입','29_11'],...['후보돈','경산돈','재발돈'].map((n,i)=>['교배',n,(5+i)+'_14']),...['교배','수태','재발/미임'].map((n,i)=>['수태현황(금주)',n,(5+i)+'_18']),...['분만복수','총산자수','생존산자수','사산','미이라','압사'].map((n,i)=>['분만현황',n,(12+i)+'_14']),['분만현황','암','farrow_female'],['분만현황','거세','farrow_castrated'],['구간이동','포유 → 이유','34_3'],['구간이동','이유 → 육성','35_3']);
  html+='<section class="dailyCard wide" style="margin-top:16px"><div class="dailyCardHead"><span class="dailyCardTitle">저장 당시 원본 입력 내역 · '+esc(d)+'</span></div><div class="dailyTableWrap"><p style="font-size:13px;color:#64748b">자동 계산 및 월 누계와 별도로 저장된 세부 입력값을 표시합니다. 0은 입력된 0, 미입력은 저장값이 없거나 공란인 항목입니다.</p><table class="dailyTable"><thead><tr><th>구분</th><th>항목</th><th>저장 원본</th></tr></thead><tbody>'+fields.map(([g,n,k])=>{const v=original[k];const blank=v===undefined||v===null||v==='';return '<tr><td>'+esc(g)+'</td><th>'+esc(n)+'</th><td style="font-weight:bold;color:'+(blank?'#64748b':'#145c4b')+'">'+(blank?'미입력':esc(v))+'</td></tr>'}).join('')+'</tbody></table></div></section>';
 }else if(record){html+='<p>이 날짜에는 세부 원본 입력 자료가 저장되어 있지 않습니다.</p>';}
@@ -281,7 +281,7 @@ document.getElementById('sheetSave').onclick=async()=>{
  if(!d||d<'2026-11-01')return alert('11월 1일 이후 날짜를 선택해줘');
  for(const [stage,col,name] of deathSexStages){
   const f=deathSexValue(stage,'female'),m=deathSexValue(stage,'castrated');
-  if(!validDeathSex(f)||!validDeathSex(m))return alert(name+' 암컷·거세돈 폐사두수는 0 이상의 정수로 입력해 주세요.');
+  if(!validDeathSex(f)||!validDeathSex(m))return alert(name+' 암컷·수컷 폐사두수는 0 이상의 정수로 입력해 주세요.');
   if(!record||f.value!==''||m.value!==''){if(f.value==='')f.value='0';if(m.value==='')m.value='0';}
  }
  totals();const female=getFarrowSex('farrow_female'),castrated=getFarrowSex('farrow_castrated');if((female!==null||castrated!==null)&&((female===null||castrated===null)||female+castrated!==num(14,14)))return alert('분만 암·거세 두수의 합계가 생존산자수와 일치해야 합니다.');if(el.dataset.negativeStock)return alert('재고가 음수입니다: '+el.dataset.negativeStock+'\\n판매·폐사·편입 수량을 확인해 주세요.');if(Array.from({length:7},(_,i)=>get(4,i+3)).some(x=>!x||x.value===''))return alert('전날 사육일보의 당일재고가 없어 저장할 수 없습니다. 전날 일보를 먼저 저장해 주세요.');const obj={memo:saved.memo||'',gilt_purchase_type:'split'};
