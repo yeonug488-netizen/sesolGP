@@ -70,11 +70,23 @@ let d=getDate(),saved={};if(!isDateAllowed(d)){document.getElementById('dDate').
 if(saved.gilt_purchase_type==='internal'&&saved['29_11']===undefined){saved['29_11']=saved['28_11']||'0';saved['28_11']='0'}
 let html='<div class="dailyHero"><div><strong>오늘의 사육 기록</strong><div><span>'+esc(d)+' · 입력한 수치는 자동으로 누계와 생산성적에 연결됩니다.</span></div></div><span>새솔 GP</span></div>';
 html+='<div class="dailyCards">';
-const inputCell=(id,title,label,header)=>'<input class="xlsInput" data-cell="'+id+'" inputmode="decimal" aria-label="'+esc(title+' '+label+' '+header)+'" value="'+esc(saved[id]??'')+'"'+(((/^([45])_([3-9]|10)$/.test(id))||id==='18_14'||id==='18_15'||['8_9','9_9','28_8','29_8','30_11','31_11'].includes(id))?' readonly tabindex="-1" title="사육두수는 입출고 기록으로만 자동 계산됩니다"':'')+'>';
+const deathSexStages=[['suckling',6,'포유자돈'],['weaned',7,'이유자돈'],['growing',8,'육성돈']];
+const hasDeathSex=(v)=>v!==undefined&&v!==null&&v!=='';
+const inputCell=(id,title,label,header)=>'<input class="xlsInput" data-cell="'+id+'" inputmode="decimal" aria-label="'+esc(title+' '+label+' '+header)+'" value="'+esc(saved[id]??'')+'"'+(((/^([45])_([3-9]|10)$/.test(id))||id==='18_14'||id==='18_15'||['8_6','8_7','8_8','8_9','9_9','28_8','29_8','30_11','31_11'].includes(id))?' readonly tabindex="-1" title="사육두수는 입출고 기록으로만 자동 계산됩니다"':'')+'>';
 sections.forEach(([row,col,title,headers,labels])=>{
  const wide=headers.length>4;
  html+='<section class="dailyCard'+(wide?' wide':'')+'"><div class="dailyCardHead"><span class="dailyCardNum">'+esc(title.split(/[ ,]/)[0])+'</span><span class="dailyCardTitle">'+esc(title.replace(/^[0-9]+[,. ]*/,''))+'</span></div><div class="dailyTableWrap"><table class="dailyTable"><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>';
  labels.forEach((label,i)=>{html+='<tr><th>'+esc(label)+'</th>';for(let j=1;j<headers.length;j++){const id=(row+1+i)+'_'+(col+j);html+='<td>'+inputCell(id,title,label,headers[j])+'</td>'}html+='</tr>'});
+ if(title==='2,폐사현황'){
+  for(const [sex,label] of [['female','당일 암컷'],['castrated','당일 거세돈']]){
+   html+='<tr><th>'+label+'</th><td>—</td><td>—</td><td>—</td>';
+   for(const [stage,col,name] of deathSexStages){
+    const field='death_'+stage+'_'+sex, value=saved[field]??'';
+    html+='<td><input class="xlsInput" data-cell="'+field+'" inputmode="numeric" type="number" min="0" step="1" aria-label="'+esc(name+' 폐사 '+label)+'" placeholder="'+(record&&!hasDeathSex(value)?'미구분':'0')+'" value="'+esc(value)+'"></td>';
+   }
+   html+='<td>—</td></tr>';
+  }
+ }
  if(title==='7 분만현황'){for(const [key,label] of [['farrow_female','암'],['farrow_castrated','거세']]){html+='<tr><th>'+label+'</th><td><input class="xlsInput" data-cell="'+key+'" inputmode="numeric" type="number" min="0" step="1" aria-label="분만 '+label+'" value="'+esc(saved[key]??'')+'"></td><td><span style="font-size:12px;color:#64748b">생존산자수 암·거세 구분</span></td></tr>';}}
  html+='</tbody></table></div></section>';
 });
@@ -86,6 +98,7 @@ if(record?.sheet_data){
  ['판매두수',28,3,['후보돈','자돈','비육돈','모돈도태','웅돈도태']]
  ];
  const fields=groups.flatMap(([group,row,col,names])=>names.map((name,i)=>[group,name,row+'_'+(col+i)]));
+ for(const [stage,col,name] of deathSexStages)for(const [sex,label] of [['female','암컷'],['castrated','거세돈']])fields.push(['폐사현황',name+' '+label,'death_'+stage+'_'+sex]);
  fields.push(['구매·편입','외부 구매','28_11'],['구매·편입','자체 F1 편입','29_11'],...['후보돈','경산돈','재발돈'].map((n,i)=>['교배',n,(5+i)+'_14']),...['교배','수태','재발/미임'].map((n,i)=>['수태현황(금주)',n,(5+i)+'_18']),...['분만복수','총산자수','생존산자수','사산','미이라','압사'].map((n,i)=>['분만현황',n,(12+i)+'_14']),['분만현황','암','farrow_female'],['분만현황','거세','farrow_castrated'],['구간이동','포유 → 이유','34_3'],['구간이동','이유 → 육성','35_3']);
  html+='<section class="dailyCard wide" style="margin-top:16px"><div class="dailyCardHead"><span class="dailyCardTitle">저장 당시 원본 입력 내역 · '+esc(d)+'</span></div><div class="dailyTableWrap"><p style="font-size:13px;color:#64748b">자동 계산 및 월 누계와 별도로 저장된 세부 입력값을 표시합니다. 0은 입력된 0, 미입력은 저장값이 없거나 공란인 항목입니다.</p><table class="dailyTable"><thead><tr><th>구분</th><th>항목</th><th>저장 원본</th></tr></thead><tbody>'+fields.map(([g,n,k])=>{const v=original[k];const blank=v===undefined||v===null||v==='';return '<tr><td>'+esc(g)+'</td><th>'+esc(n)+'</th><td style="font-weight:bold;color:'+(blank?'#64748b':'#145c4b')+'">'+(blank?'미입력':esc(v))+'</td></tr>'}).join('')+'</tbody></table></div></section>';
 }else if(record){html+='<p>이 날짜에는 세부 원본 입력 자료가 저장되어 있지 않습니다.</p>';}
@@ -122,8 +135,19 @@ function previousClosing(date){
  }
  return balance;
 }
+function deathSexValue(stage,sex){return el.querySelector('[data-cell="death_'+stage+'_'+sex+'"]');}
+function validDeathSex(x){return !!x&&!x.validity?.badInput&&(x.value===''||(Number.isSafeInteger(Number(x.value))&&Number(x.value)>=0));}
+function syncDeathSex(){
+ for(const [stage,col] of deathSexStages){
+  const f=deathSexValue(stage,'female'),m=deathSexValue(stage,'castrated');
+  if(!f||!m||!validDeathSex(f)||!validDeathSex(m))continue;
+  // 기존 성별 미구분 일보는 원래 총 폐사두수를 그대로 유지한다.
+  if(!record||f.value!==''||m.value!=='')put(8,col,Number(f.value||0)+Number(m.value||0));
+ }
+}
 function totals(){
  el.dataset.negativeStock='';
+ syncDeathSex();
  // 교배 후보돈과 수태현황 교배는 반드시 입력 가능하게 유지한다.
  for(const id of ['5_14','5_18']){
   const field=el.querySelector('[data-cell="'+id+'"]');
@@ -255,13 +279,18 @@ printButton.onclick=()=>{
 document.getElementById('sheetSave').onclick=async()=>{
  if(isDailyLocked(d))return alert(d+' 일보는 작성 완료되어 수정할 수 없습니다.');
  if(!d||d<'2026-11-01')return alert('11월 1일 이후 날짜를 선택해줘');
+ for(const [stage,col,name] of deathSexStages){
+  const f=deathSexValue(stage,'female'),m=deathSexValue(stage,'castrated');
+  if(!validDeathSex(f)||!validDeathSex(m))return alert(name+' 암컷·거세돈 폐사두수는 0 이상의 정수로 입력해 주세요.');
+  if(!record||f.value!==''||m.value!==''){if(f.value==='')f.value='0';if(m.value==='')m.value='0';}
+ }
  totals();const female=getFarrowSex('farrow_female'),castrated=getFarrowSex('farrow_castrated');if((female!==null||castrated!==null)&&((female===null||castrated===null)||female+castrated!==num(14,14)))return alert('분만 암·거세 두수의 합계가 생존산자수와 일치해야 합니다.');if(el.dataset.negativeStock)return alert('재고가 음수입니다: '+el.dataset.negativeStock+'\\n판매·폐사·편입 수량을 확인해 주세요.');if(Array.from({length:7},(_,i)=>get(4,i+3)).some(x=>!x||x.value===''))return alert('전날 사육일보의 당일재고가 없어 저장할 수 없습니다. 전날 일보를 먼저 저장해 주세요.');const obj={memo:saved.memo||'',gilt_purchase_type:'split'};
  el.querySelectorAll('[data-cell]').forEach(x=>obj[x.dataset.cell]=x.value);
  const row={report_date:d,sheet_data:obj,memo:obj.memo,
  breeding_stock:num(5,3)+num(5,4)+num(5,5),
  suckling_pigs:num(5,6),weaned_pigs:num(5,7),growing_pigs:num(5,8),
- total_stock:num(5,10),cull_death:num(8,10),
- suckling_loss:num(16,10),weaning_loss:num(20,10),
+ total_stock:num(5,10),cull_death:num(8,3)+num(8,4)+num(8,5),
+ suckling_loss:num(8,6),weaning_loss:num(8,7),growing_loss:num(8,8),
  mating:num(8,14),pregnancy:num(6,19),
  farrowing:num(12,14),total_born:num(13,14),live_born:num(14,14),
  purchase:num(28,11)+num(29,11),sale:Array.from({length:5},(_,i)=>num(28,3+i)).reduce((a,b)=>a+b,0),
