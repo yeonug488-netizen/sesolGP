@@ -7,32 +7,21 @@
 
 .age-tag{display:inline-block;padding:1px 6px;border:1px solid #8799af;border-radius:4px;background:#eef2f7;color:#43546b;font-size:.82em;font-weight:700;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}.duration+.age-tag,.date .age-tag{margin-top:5px}@media print{.age-tag{padding:0 1.4mm;border:.6pt solid #65758a;background:#f0f2f5;color:#34445a;font-size:8.5pt;line-height:1.15}.duration+.age-tag,.date .age-tag{margin-top:1mm}}
 
-/* The phase outlines remain visible even on a monochrome print. */
-.schedule tbody .pre-entry{background:#edf3fa;--phase-line:#547093}
-.schedule tbody .pre-adjust{background:#dae6f4;--phase-line:#355e86}
-.schedule tbody .farrow-adjust{background:#fff0d6;--phase-line:#9d6016}
-.schedule tbody .ramp-phase{background:#eaf4fb;--phase-line:#6b98b5}
-.schedule tbody .peak-phase{background:#e7f3e9;--phase-line:#54845d}
-.schedule tbody :is(.pre-entry,.pre-adjust,.farrow-adjust) td{font-weight:800}
-.schedule tbody :is(.pre-entry,.pre-adjust,.farrow-adjust) td:nth-child(n+3){color:#17233b}
-.schedule tbody tr td:first-child{border-left:2px solid var(--phase-line,#64748b)}
-.schedule tbody tr td:last-child{border-right:2px solid var(--phase-line,#64748b)}
-.schedule tbody .phase-start td{border-top:2px solid var(--phase-line,#64748b)}
-.schedule tbody .phase-end td{border-bottom:2px solid var(--phase-line,#64748b)}
-@media print{
-.schedule tbody tr td:first-child{border-left:1pt solid var(--phase-line,#64748b)}
-.schedule tbody tr td:last-child{border-right:1pt solid var(--phase-line,#64748b)}
-.schedule tbody .phase-start td{border-top:1pt solid var(--phase-line,#64748b)}
-.schedule tbody .phase-end td{border-bottom:1pt solid var(--phase-line,#64748b)}
-}
-
-.schedule .phase-label{border:2px solid var(--phase-line,#34445a)!important;font-size:12px!important;line-height:1.3;font-weight:800;vertical-align:middle;overflow-wrap:anywhere}
+/* Only the three operational milestones are highlighted. */
+.schedule tbody .entry-highlight{background:#dce8f7}
+.schedule tbody .birth-highlight{background:#fff0d6}
+.schedule tbody .high-phase{background:#e7f3e9}
+.schedule tbody :is(.entry-highlight,.birth-highlight,.high-phase) td{font-weight:800;color:#17233b}
+.schedule tbody :is(.entry-highlight,.birth-highlight) td:not(.phase-label){border-top:2px solid #475569;border-bottom:2px solid #475569}
+.schedule tbody .phase-start td{border-top:1.5px solid #8190a0}
+.schedule tbody .phase-end td{border-bottom:1.5px solid #8190a0}
+.schedule .phase-label{border:1.5px solid #8190a0!important;font-size:12px!important;line-height:1.3;font-weight:700;vertical-align:middle;overflow-wrap:anywhere;background:#fff}
 .schedule .phase-label .langs{font-size:10px;line-height:1.3}
 @media print{
-.schedule tbody tr td:first-child,.schedule tbody tr td:last-child,.schedule tbody .phase-start td,.schedule tbody .phase-end td{border-color:#111!important}
-.schedule tbody .phase-start td{border-top:1.5pt solid #111!important}
-.schedule tbody .phase-end td{border-bottom:1.5pt solid #111!important}
-.schedule .phase-label{border:1.5pt solid #111!important;color:#111!important;background:white!important;font-size:9pt!important;padding:0.5mm!important}
+.schedule tbody .phase-start td{border-top:1pt solid #111!important}
+.schedule tbody .phase-end td{border-bottom:1pt solid #111!important}
+.schedule tbody :is(.entry-highlight,.birth-highlight) td:not(.phase-label){border-top:1.5pt solid #111!important;border-bottom:1.5pt solid #111!important}
+.schedule .phase-label{border:1pt solid #111!important;color:#111!important;background:white!important;font-size:9pt!important;padding:0.5mm!important}
 .schedule .phase-label .langs{font-size:7pt;line-height:1.2}
 .schedule tbody tr td{color:#111!important}
 }
@@ -92,15 +81,13 @@ const individual=individuals.find(x=>x.id===activeIndividual);const b=individual
 if(!valid(b.date)){$('preview').innerHTML='<div class="empty">분만 기준일을 입력한 방을 선택하면 급이표가 표시됩니다.</div>';return}
 let rows='',pre=0,post=0;
 const phaseLabels={
-'pre-entry':['분만 대기','รอคลอด','Chờ đẻ','ब्याउने प्रतीक्षा'],
-'pre-adjust':['분만 전 감량','ลดอาหารก่อนคลอด','Giảm cám trước đẻ','ब्याउनुअघि घटाउने'],
-'farrow-adjust':['분만 직후','หลังคลอด','Sau đẻ','ब्याएपछि'],
-'ramp-phase':['증량','เพิ่มอาหาร','Tăng cám','दाना बढाउने'],
-'peak-phase':['최대량 유지','คงปริมาณสูงสุด','Giữ mức tối đa','अधिकतम मात्रा कायम']
+'pre-phase':['분만 전','ก่อนคลอด','Trước đẻ','ब्याउनुअघि'],
+'feeding-phase':['포유 급이','ให้อาหารแม่สุกรให้นม','Cho nái nuôi con ăn','दूध खुवाउने माउको दाना'],
+'high-phase':['7.5kg 이상','7.5 กก. ขึ้นไป','Từ 7,5 kg','७.५ kg वा बढी']
 };
 for(let d=-7;d<=27;d++){const date=shift(b.date,d),q=qty(d,b.heads);if(d<0)pre+=q;else post+=q;
-const phase=x=>x< -7||x>27?'outside':x<=-4?'pre-entry':x<0?'pre-adjust':x<=2?'farrow-adjust':qty(x,b.heads)<peak[b.heads]?'ramp-phase':'peak-phase';
-const group=phase(d),classes=[group,phase(d-1)!==group?'phase-start':'',phase(d+1)!==group?'phase-end':'',date===$('asOf').value?'today':''].join(' ');
+const phase=x=>x< -7||x>27?'outside':x<0?'pre-phase':qty(x,b.heads)>=7.5?'high-phase':'feeding-phase';
+const group=phase(d),classes=[group,d===-7?'entry-highlight':'',d===0?'birth-highlight':'',phase(d-1)!==group?'phase-start':'',phase(d+1)!==group?'phase-end':'',date===$('asOf').value?'today':''].join(' ');
 let span=1;if(phase(d-1)!==group)while(phase(d+span)===group)span++;
 rows+='<tr class="'+classes+'"><td>'+date.slice(5).replace('-','/')+'</td><td><span class="age-tag">('+(d<0?'−'+(-d):d+1)+')</span></td><td>'+num(q/2)+'</td><td>'+num(q/2)+'</td><td>'+num(q)+'</td>'+(phase(d-1)!==group?'<td rowspan="'+span+'" class="phase-label">'+multi(phaseLabels[group])+'</td>':'')+'</tr>';
 }
