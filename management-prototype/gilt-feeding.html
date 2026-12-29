@@ -8,7 +8,7 @@
 <section class="panel screen-only"><h2>후보돈 입식 배치 설정</h2><form id="setup">
 <label>배치명 (선택)<input id="name" maxlength="40" placeholder="예: 12월 입식"></label>
 <label>입식일<input id="entry" type="date" required></label>
-<label>입식 일령<input id="age" type="number" required min="1" max="239" step="1" value="160"></label>
+<label>입식 일령<input id="age" type="number" required min="1" max="248" step="1" value="160"></label>
 <label>초교배 예정일<input id="breedDate" readonly></label>
 <h3>관리자 확정 급이량 (kg/두/일)</h3>
 <label>육성돈 사료 (2.6~3.0)<input id="grow" type="number" min="2.6" max="3" step=".1" required value="2.8"></label>
@@ -18,7 +18,7 @@
 <label>초교배 전 (3.0~3.2)<input id="flush" type="number" min="3" max="3.2" step=".1" required value="3.0"></label>
 <label>육성구간 돈사온도 (℃, 선택)<input id="temp" type="number" min="0" max="40" step="1" placeholder="미입력 시 증량 없음"></label>
 <div><button type="submit" class="primary" id="save">배치 급이표 저장</button></div><div><button type="button" id="reset">새 배치</button></div>
-</form><p class="muted">160일령 미만 무제한 급이 · 160~219일령 육성돈 사료 · 220~231일령 체형별 포유돈 사료 · 232~239일령 초교배 전 급이 · 240일령 초교배 예정. 온도를 입력한 경우에만 육성구간에 16℃ 미만 1℃당 0.1kg/일 증량을 반영합니다. 직원용 표에는 확정된 수치만 표시합니다.</p><p id="status" class="muted" role="status">테스트 설정은 이 브라우저에만 저장됩니다.</p></section>
+</form><p class="muted">160일령 미만 무제한 급이 · 160~219일령 육성돈 사료 · 220~239일령 체형별 포유돈 사료 · 240~248일령 초교배 전 급이 · 248일령 초교배 예정. 온도를 입력한 경우에만 육성구간에 16℃ 미만 1℃당 0.1kg/일 증량을 반영합니다. 직원용 표에는 확정된 수치만 표시합니다.</p><p id="status" class="muted" role="status">테스트 설정은 이 브라우저에만 저장됩니다.</p></section>
 <section class="panel screen-only"><h2>등록된 입식 배치</h2><div class="scroll"><table class="records"><thead><tr><th>배치명</th><th>입식일</th><th>입식 일령</th><th>220일령 도달</th><th>초교배 예정일</th><th>관리</th></tr></thead><tbody id="records"></tbody></table></div><div class="toolbar" style="margin-top:12px"><button class="primary" id="print" disabled>A4 급이표 인쇄 / PDF</button><span class="muted">현재 설정을 미리보기로 확인한 후 인쇄하세요.</span></div></section>
 <section id="preview" class="panel"><div class="empty">입식 정보를 입력하면 급이표를 확인할 수 있습니다.</div></section>
 </main><script>
@@ -30,7 +30,7 @@ const shift=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString()
 const at=(b,a)=>shift(b.entry,a-b.age),num=x=>Number(x).toFixed(2);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let rows=[],selected=null;
-const validRecord=b=>b&&valid(b.entry)&&Number.isInteger(b.age)&&b.age>=1&&b.age<=239&&b.grow>=2.6&&b.grow<=3&&b.thin>=2.6&&b.thin<=2.8&&b.fit>=2.4&&b.fit<=2.6&&b.fat===2.2&&b.flush>=3&&b.flush<=3.2&&(b.temp===null||(Number.isInteger(b.temp)&&b.temp>=0&&b.temp<=40));
+const validRecord=b=>b&&valid(b.entry)&&Number.isInteger(b.age)&&b.age>=1&&b.age<=248&&b.grow>=2.6&&b.grow<=3&&b.thin>=2.6&&b.thin<=2.8&&b.fit>=2.4&&b.fit<=2.6&&b.fat===2.2&&b.flush>=3&&b.flush<=3.2&&(b.temp===null||(Number.isInteger(b.temp)&&b.temp>=0&&b.temp<=40));
 try{const parsed=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(parsed))rows=parsed.map(x=>x&&x.programVersion===2?x:{...x,grow:2.8,thin:2.8,fit:2.6,fat:2.2,flush:3.0,temp:null,programVersion:2}).filter(x=>typeof x.id==='string'&&validRecord(x))}catch(e){}
 const l={
 title:['후보돈 사료 급이표','ตารางให้อาหารสุกรสาว','Lịch cho hậu bị ăn','बदली पोथी सुँगुरको दाना तालिका'],
@@ -53,17 +53,17 @@ function apply(b){for(const k of fields)$(k).value=b[k]??'';render()}
 function reset(){selected=null;$('setup').reset();$('entry').value=today();$('save').textContent='배치 급이표 저장';render()}
 function range(b,start,end){const a=Math.max(b.age,start);if(a>end)return null;return '<div class="duration">'+at(b,a)+'<br>~ '+at(b,end)+'</div><span>'+a+'–'+end+'</span>'}
 function renderPreview(){
- const b=read();$('print').disabled=!validRecord(b);$('breedDate').value=valid(b.entry)&&Number.isInteger(b.age)&&b.age>=1&&b.age<=239?at(b,240):'';
+ const b=read();$('print').disabled=!validRecord(b);$('breedDate').value=valid(b.entry)&&Number.isInteger(b.age)&&b.age>=1&&b.age<=248?at(b,248):'';
  if(!validRecord(b)){$('preview').innerHTML='<div class="empty">입식일과 급이량 설정 범위를 확인하세요.</div>';return}
- const growth=b.grow+(b.temp===null?0:Math.max(0,16-b.temp)*0.1),r0=range(b,1,159),r1=range(b,160,219),r2=range(b,220,231),r3=range(b,232,239);
+ const growth=b.grow+(b.temp===null?0:Math.max(0,16-b.temp)*0.1),r0=range(b,1,159),r1=range(b,160,219),r2=range(b,220,239),r3=range(b,240,248);
  const dose=q=>'<td class="dose">'+num(q/2)+'</td><td class="dose">'+num(q/2)+'</td><td class="dose">'+num(q)+'</td>';
  const rowsHtml=(r0?'<tr><td>'+r0+'</td><td>'+multi(l.grow)+'</td><td colspan="3" class="dose">'+multi(l.unlimited)+'</td></tr>':'')+(r1?'<tr><td>'+r1+'</td><td>'+multi(l.grow)+'</td>'+dose(growth)+'</tr>':'')+
  (r2?['thin','fit','fat'].map((k,i)=>'<tr class="switch">'+(i===0?'<td rowspan="3">'+r2+'</td>':'')+'<td>'+multi(l.lact)+'<span class="body-label '+k+'">'+multi(l[k])+'</span></td>'+dose(b[k])+'</tr>').join(''):'')+
  (r3?'<tr class="flush"><td>'+r3+'</td><td>'+multi(l.lact)+'<span class="body-label">'+multi(l.flush)+'</span></td>'+dose(b.flush)+'</tr>':'')+
- '<tr class="breed"><td class="duration">'+at(b,240)+'<br>240</td><td>'+multi(l.inseminate)+'</td><td colspan="3">—</td></tr>';
- $('preview').innerHTML='<article class="sheet"><h2 class="sheet-title">'+multi(l.title)+'</h2><div class="meta"><div>'+multi(l.entry)+'<strong>'+b.entry+' / '+b.age+'</strong></div><div>'+multi(l.breed)+'<strong>'+at(b,240)+'</strong></div></div><p style="text-align:right;font-size:11px;margin:4px 0">kg / 1두 · ต่อตัว · mỗi con · प्रति सुँगुर</p><table class="feed"><thead><tr>'+['period','feed','am','pm','total'].map(k=>'<th>'+multi(l[k])+'</th>').join('')+'</tr></thead><tbody>'+rowsHtml+'</tbody></table><div class="notes"><p>※ 체형 구분은 관리자가 지정합니다. 직원은 표에 지정된 사료와 급이량을 그대로 적용하세요.</p><p lang="th">※ ผู้จัดการเป็นผู้กำหนดสภาพร่างกาย ให้อาหารตามชนิดและปริมาณที่ระบุในตาราง</p><p lang="vi">※ Người quản lý phân loại thể trạng. Nhân viên cho ăn đúng loại và lượng cám trong bảng.</p><p lang="ne">※ शरीरको अवस्था व्यवस्थापकले तोक्नुहुन्छ। कर्मचारीले तालिकामा तोकिएको दाना र मात्रा अनुसार खुवाउनुहोस्।</p></div></article>';
+ '<tr class="breed"><td class="duration">'+at(b,248)+'<br>248</td><td>'+multi(l.inseminate)+'</td><td colspan="3">—</td></tr>';
+ $('preview').innerHTML='<article class="sheet"><h2 class="sheet-title">'+multi(l.title)+'</h2><div class="meta"><div>'+multi(l.entry)+'<strong>'+b.entry+' / '+b.age+'</strong></div><div>'+multi(l.breed)+'<strong>'+at(b,248)+'</strong></div></div><p style="text-align:right;font-size:11px;margin:4px 0">kg / 1두 · ต่อตัว · mỗi con · प्रति सुँगुर</p><table class="feed"><thead><tr>'+['period','feed','am','pm','total'].map(k=>'<th>'+multi(l[k])+'</th>').join('')+'</tr></thead><tbody>'+rowsHtml+'</tbody></table><div class="notes"><p>※ 체형 구분은 관리자가 지정합니다. 직원은 표에 지정된 사료와 급이량을 그대로 적용하세요.</p><p lang="th">※ ผู้จัดการเป็นผู้กำหนดสภาพร่างกาย ให้อาหารตามชนิดและปริมาณที่ระบุในตาราง</p><p lang="vi">※ Người quản lý phân loại thể trạng. Nhân viên cho ăn đúng loại và lượng cám trong bảng.</p><p lang="ne">※ शरीरको अवस्था व्यवस्थापकले तोक्नुहुन्छ। कर्मचारीले तालिकामा तोकिएको दाना र मात्रा अनुसार खुवाउनुहोस्।</p></div></article>';
 }
-function renderRecords(){$('records').innerHTML=rows.map((b,i)=>'<tr class="'+(b.id===selected?'selected':'')+'"><td>'+esc(b.name||b.entry)+'</td><td>'+b.entry+'</td><td>'+b.age+'</td><td>'+at(b,220)+'</td><td>'+at(b,240)+'</td><td><button data-open="'+i+'">열기 / 수정</button> <button data-delete="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="6">등록된 배치 없음</td></tr>'}
+function renderRecords(){$('records').innerHTML=rows.map((b,i)=>'<tr class="'+(b.id===selected?'selected':'')+'"><td>'+esc(b.name||b.entry)+'</td><td>'+b.entry+'</td><td>'+b.age+'</td><td>'+at(b,220)+'</td><td>'+at(b,248)+'</td><td><button data-open="'+i+'">열기 / 수정</button> <button data-delete="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="6">등록된 배치 없음</td></tr>'}
 function render(){renderPreview();renderRecords()}
 $('setup').addEventListener('input',renderPreview);
 $('setup').addEventListener('submit',e=>{e.preventDefault();const b=read();if(!validRecord(b))return;b.id=selected||Date.now().toString();rows=rows.filter(x=>x.id!==b.id);rows.push(b);selected=b.id;$('save').textContent='수정 저장';persist();render()});
