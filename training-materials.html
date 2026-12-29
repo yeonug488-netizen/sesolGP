@@ -19,12 +19,12 @@
 <p class="note no-print">PDF 열람·인쇄를 누르면 원본이 열립니다. PDF 뷰어의 인쇄 버튼 또는 Ctrl+P를 이용하세요.</p>
 <div class="filters no-print"><div class="field searchfield"><label for="search">자료 검색</label><input id="search" type="search" placeholder="자료명 또는 파일명"></div><div class="field"><label for="filterLang">언어</label><select id="filterLang"><option value="">전체 언어</option><option>한국어</option><option>태국어</option><option>베트남어</option><option>네팔어</option><option>영어</option><option>기타</option></select></div><button class="btn" id="refresh" type="button">새로고침</button></div>
 <div id="listStatus" class="status" role="status">교육자료를 불러오는 중입니다…</div>
-<div class="tablewrap"><table id="materialTable" hidden><thead><tr><th>자료명</th><th>언어</th><th>등록일</th><th>용량</th><th class="no-print">열람 및 인쇄</th></tr></thead><tbody id="materialRows"></tbody></table><div id="empty" class="empty" hidden>등록된 교육자료가 없습니다.</div></div></section>
-<details class="panel no-print" id="admin"><summary>직원교육자료 등록 (관리자)</summary>
-<p class="note">기존 관리자 계정으로 로그인하면 PDF를 등록할 수 있습니다. 등록된 PDF는 로그인 없이 열람할 수 있습니다. 파일당 최대 50MB.</p>
+<div class="tablewrap"><table id="materialTable" hidden><thead><tr><th>자료명</th><th>언어</th><th>등록일</th><th>용량</th><th class="no-print">열람·인쇄·관리</th></tr></thead><tbody id="materialRows"></tbody></table><div id="empty" class="empty" hidden>등록된 교육자료가 없습니다.</div></div></section>
+<details class="panel no-print" id="admin"><summary>직원교육자료 등록 및 수정 (관리자)</summary>
+<p class="note">기존 관리자 계정으로 로그인하면 PDF 등록 및 수정이 가능합니다. 등록된 PDF는 로그인 없이 열람할 수 있습니다. 파일당 최대 50MB.</p>
 <form id="loginForm" class="formgrid"><div class="field"><label for="email">이메일</label><input id="email" type="email" autocomplete="username" required></div><div class="field"><label for="password">비밀번호</label><input id="password" type="password" autocomplete="current-password" required></div><div><button id="loginBtn" class="btn primary" type="submit">로그인</button></div></form>
 <div id="signedIn" hidden><div class="actions" style="margin-top:14px"><span id="authLabel"></span><button id="logoutBtn" class="btn" type="button">로그아웃</button></div></div>
-<form id="uploadForm" class="formgrid" hidden><div class="field"><label for="title">자료명</label><input id="title" maxlength="180" required placeholder="예: 번식돈 관리 매뉴얼 1권"></div><div class="field"><label for="language">언어</label><select id="language" required><option>한국어</option><option>태국어</option><option>베트남어</option><option>네팔어</option><option>영어</option><option>기타</option></select></div><div class="field"><label for="pdf">PDF 파일</label><input id="pdf" type="file" accept="application/pdf,.pdf" required></div><div><button id="uploadBtn" class="btn primary" type="submit">PDF 등록</button></div></form>
+<form id="uploadForm" class="formgrid" hidden><div id="editHint" class="note" style="grid-column:1/-1" hidden></div><div class="field"><label for="title">자료명</label><input id="title" maxlength="180" required placeholder="예: 번식돈 관리 매뉴얼 1권"></div><div class="field"><label for="language">언어</label><select id="language" required><option>한국어</option><option>태국어</option><option>베트남어</option><option>네팔어</option><option>영어</option><option>기타</option></select></div><div class="field"><label for="pdf" id="pdfLabel">PDF 파일</label><input id="pdf" type="file" accept="application/pdf,.pdf" required></div><div><div class="actions"><button id="uploadBtn" class="btn primary" type="submit">PDF 등록</button><button id="cancelEdit" class="btn" type="button" hidden>수정 취소</button></div></div></form>
 <div id="adminStatus" class="status" role="status"></div></details>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js"></script>
@@ -33,7 +33,7 @@
 const $=id=>document.getElementById(id);
 const OWNER='3bb24ebc-f9a5-4494-9132-c88d3f55c321';
 const BUCKET='farm-training-pdfs', TABLE='farm_training_materials';
-let db, materials=[], isAdmin=false, loading=false;
+let db, materials=[], isAdmin=false, loading=false, editing=null, pendingEdit=null, busy=false;
 function status(id,message,kind=''){const el=$(id);el.textContent=message;el.className='status '+kind;}
 function node(tag,cls,value){const el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=value;return el;}
 function dateText(value){return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));}
@@ -51,7 +51,7 @@ function render(){
     const cell=node('td','no-print'), links=node('div','actions');
     const url=db.storage.from(BUCKET).getPublicUrl(m.storage_path).data.publicUrl;
     const download=db.storage.from(BUCKET).getPublicUrl(m.storage_path,{download:m.filename}).data.publicUrl;
-    links.append(pdfLink('PDF 열람·인쇄',url),pdfLink('다운로드',download));cell.append(links);tr.append(cell);frag.append(tr);
+    links.append(pdfLink('PDF 열람·인쇄',url),pdfLink('다운로드',download));const edit=node('button','btn','수정');edit.type='button';edit.addEventListener('click',()=>requestEdit(m));links.append(edit);cell.append(links);tr.append(cell);frag.append(tr);
   }
   $('materialRows').replaceChildren(frag);$('materialTable').hidden=!list.length;$('empty').hidden=!!list.length;
   $('empty').textContent=materials.length?'검색 조건에 해당하는 자료가 없습니다.':'등록된 교육자료가 없습니다.';
@@ -67,45 +67,74 @@ async function load(){
   } catch(err){$('empty').hidden=true;status('listStatus','자료를 불러오지 못했습니다. 새로고침을 눌러 주세요.','error');console.error(err);}
   finally{loading=false;$('refresh').disabled=false;}
 }
+function resetEdit(){
+  editing=null;$('uploadForm').reset();$('pdf').required=true;$('pdfLabel').textContent='PDF 파일';
+  $('uploadBtn').textContent='PDF 등록';$('cancelEdit').hidden=true;$('editHint').hidden=true;$('editHint').textContent='';
+}
+function beginEdit(m){
+  if(!isAdmin||busy)return;editing={...m};$('admin').open=true;
+  $('title').value=m.title;$('language').value=m.language;$('pdf').value='';$('pdf').required=false;
+  $('pdfLabel').textContent='교체할 PDF 파일 (선택)';$('uploadBtn').textContent='수정 저장';$('cancelEdit').hidden=false;
+  $('editHint').hidden=false;$('editHint').textContent='현재 파일: '+m.filename+' · 새 파일을 선택하지 않으면 기존 PDF가 유지됩니다.';
+  status('adminStatus','자료명, 언어 또는 PDF 파일을 수정해 주세요.');$('admin').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function requestEdit(m){
+  if(busy)return;if(isAdmin){beginEdit(m);return;}
+  pendingEdit={...m};$('admin').open=true;$('admin').scrollIntoView({behavior:'smooth',block:'start'});
+  status('adminStatus','수정하려면 기존 관리자 계정으로 로그인해 주세요.');
+}
+$('cancelEdit').addEventListener('click',()=>{if(!busy){pendingEdit=null;resetEdit();status('adminStatus','수정을 취소했습니다.');}});
 function updateAuth(session){
   const user=session?.user;isAdmin=user?.id===OWNER;
   $('loginForm').hidden=!!user;$('signedIn').hidden=!user;$('uploadForm').hidden=!isAdmin;
-  $('authLabel').textContent=isAdmin?'관리자 로그인 완료':'등록 권한이 없는 계정입니다.';
+  $('authLabel').textContent=isAdmin?'관리자 로그인 완료':'등록·수정 권한이 없는 계정입니다.';
+  if(isAdmin&&pendingEdit){const m=pendingEdit;pendingEdit=null;beginEdit(m);}else if(!isAdmin&&editing){resetEdit();}
 }
 $('search').addEventListener('input',()=>{if(db&&!loading)render();});
 $('filterLang').addEventListener('change',()=>{if(db&&!loading)render();});
 $('refresh').addEventListener('click',load);
 $('printList').addEventListener('click',()=>window.print());
-$('openAdmin').addEventListener('click',()=>{$('admin').open=true;$('admin').scrollIntoView({behavior:'smooth',block:'start'});});
+$('openAdmin').addEventListener('click',()=>{if(busy)return;pendingEdit=null;resetEdit();$('admin').open=true;$('admin').scrollIntoView({behavior:'smooth',block:'start'});});
 $('loginForm').addEventListener('submit',async e=>{
   e.preventDefault();if(!db)return;$('loginBtn').disabled=true;status('adminStatus','로그인 중…');
   try{const {data,error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
-  if(error)throw error;$('password').value='';updateAuth(data.session);status('adminStatus',isAdmin?'자료를 등록할 수 있습니다.':'등록 권한이 없는 계정입니다.',isAdmin?'ok':'error');}
+  if(error)throw error;$('password').value='';updateAuth(data.session);status('adminStatus',isAdmin?(editing?'수정할 항목을 변경하고 저장해 주세요.':'자료를 등록하거나 수정할 수 있습니다.'):'등록·수정 권한이 없는 계정입니다.',isAdmin?'ok':'error');}
   catch(err){status('adminStatus','로그인하지 못했습니다. 계정과 비밀번호를 확인해 주세요.','error');}
   finally{$('loginBtn').disabled=false;}
 });
-$('logoutBtn').addEventListener('click',async()=>{if(!db)return;const {error}=await db.auth.signOut();if(error){status('adminStatus','로그아웃하지 못했습니다. 다시 시도해 주세요.','error');return;}updateAuth(null);status('adminStatus','로그아웃되었습니다.');});
+$('logoutBtn').addEventListener('click',async()=>{if(!db||busy)return;pendingEdit=null;const {error}=await db.auth.signOut();if(error){status('adminStatus','로그아웃하지 못했습니다. 다시 시도해 주세요.','error');return;}updateAuth(null);status('adminStatus','로그아웃되었습니다.');});
 $('uploadForm').addEventListener('submit',async e=>{
-  e.preventDefault();if(!db||!isAdmin)return;
-  const file=$('pdf').files[0],title=$('title').value.trim(),language=$('language').value;
-  if(!title||!file){status('adminStatus','자료명과 PDF 파일을 입력해 주세요.','error');return;}
-  $('uploadBtn').disabled=true;
+  e.preventDefault();if(!db||!isAdmin||busy)return;
+  const original=editing?{...editing}:null,file=$('pdf').files[0],title=$('title').value.trim(),language=$('language').value;
+  if(!title||(!original&&!file)){status('adminStatus','자료명과 PDF 파일을 입력해 주세요.','error');return;}
+  busy=true;$('uploadBtn').disabled=true;$('cancelEdit').disabled=true;$('logoutBtn').disabled=true;
   let path=null,uploaded=false;
   try{
-    if(file.size===0||file.size>52428800||file.name.length>255||await file.slice(0,5).text()!=='%PDF-')throw new Error('PDF 파일인지, 50MB 이하인지 확인해 주세요.');
-    const id=crypto.randomUUID();path=id+'.pdf';status('adminStatus','PDF를 클라우드에 등록하는 중입니다…');
-    const result=await db.storage.from(BUCKET).upload(path,file,{contentType:'application/pdf',upsert:false});
-    if(result.error)throw result.error;uploaded=true;
-    const insert=await db.from(TABLE).insert({id,title,language,filename:file.name,storage_path:path,size_bytes:file.size});
-    if(insert.error)throw insert.error;
-    uploaded=false;$('uploadForm').reset();status('adminStatus','교육자료 등록 완료.','ok');await load();
+    if(file){
+      if(file.size===0||file.size>52428800||file.name.length>255||await file.slice(0,5).text()!=='%PDF-')throw new Error('PDF 파일인지, 50MB 이하인지 확인해 주세요.');
+      path=crypto.randomUUID()+'.pdf';status('adminStatus',original?'새 PDF를 클라우드에 저장하는 중입니다…':'PDF를 클라우드에 등록하는 중입니다…');
+      const result=await db.storage.from(BUCKET).upload(path,file,{contentType:'application/pdf',upsert:false});
+      if(result.error)throw result.error;uploaded=true;
+    }
+    if(original){
+      const patch={title,language};if(file)Object.assign(patch,{filename:file.name,storage_path:path,size_bytes:file.size});
+      const result=await db.from(TABLE).update(patch).eq('id',original.id).eq('storage_path',original.storage_path).eq('title',original.title).eq('language',original.language).select('id,storage_path').maybeSingle();
+      if(result.error)throw result.error;
+      if(!result.data)throw new Error('다른 곳에서 자료가 변경되었거나 수정 권한이 없습니다. 새로고침 후 다시 시도해 주세요.');
+      // The previous file is retained for recovery and existing links; only the list pointer changes.
+      uploaded=false;resetEdit();status('adminStatus','교육자료 수정 완료.','ok');
+    }else{
+      const id=path.slice(0,-4);
+      const insert=await db.from(TABLE).insert({id,title,language,filename:file.name,storage_path:path,size_bytes:file.size});
+      if(insert.error)throw insert.error;uploaded=false;resetEdit();status('adminStatus','교육자료 등록 완료.','ok');
+    }
+    await load();
   }catch(err){
     if(uploaded&&path){
-      const check=await db.from(TABLE).select('id').eq('storage_path',path).maybeSingle();
-      if(!check.error&&!check.data)await db.storage.from(BUCKET).remove([path]);
+      try{const check=await db.from(TABLE).select('id').eq('storage_path',path).maybeSingle();if(!check.error&&!check.data)await db.storage.from(BUCKET).remove([path]);}catch(cleanupError){console.warn('PDF cleanup deferred',cleanupError);}
     }
-    status('adminStatus','등록 실패: '+(err.message||'다시 시도해 주세요.'),'error');console.error(err);
-  }finally{$('uploadBtn').disabled=false;}
+    status('adminStatus',(original?'수정':'등록')+' 실패: '+(err.message||'다시 시도해 주세요.'),'error');console.error(err);
+  }finally{busy=false;$('uploadBtn').disabled=false;$('cancelEdit').disabled=false;$('logoutBtn').disabled=false;}
 });
 if(!window.supabase){status('listStatus','클라우드 연결 모듈을 불러오지 못했습니다. 페이지를 새로고침해 주세요.','error');}
 else{
