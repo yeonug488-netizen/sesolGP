@@ -25,6 +25,17 @@
 .schedule tbody .phase-start td{border-top:1pt solid var(--phase-line,#64748b)}
 .schedule tbody .phase-end td{border-bottom:1pt solid var(--phase-line,#64748b)}
 }
+
+.schedule .phase-label{border:2px solid var(--phase-line,#34445a)!important;font-size:12px!important;line-height:1.3;font-weight:800;vertical-align:middle;overflow-wrap:anywhere}
+.schedule .phase-label .langs{font-size:10px;line-height:1.3}
+@media print{
+.schedule tbody tr td:first-child,.schedule tbody tr td:last-child,.schedule tbody .phase-start td,.schedule tbody .phase-end td{border-color:#111!important}
+.schedule tbody .phase-start td{border-top:1.5pt solid #111!important}
+.schedule tbody .phase-end td{border-bottom:1.5pt solid #111!important}
+.schedule .phase-label{border:1.5pt solid #111!important;color:#111!important;background:white!important;font-size:9pt!important;padding:0.5mm!important}
+.schedule .phase-label .langs{font-size:7pt;line-height:1.2}
+.schedule tbody tr td{color:#111!important}
+}
 </style></head><body><header><h1>새솔GP 경영관리</h1><div>분만사 사료급이</div></header><main>
 <nav><a href="./">자금지출계획</a><a href="./feed-management.html">사료관리</a><a class="active" href="./farrowing-feeding.html">분만사 사료급이</a><a href="./gilt-feeding.html">후보돈 사료급이</a><a href="./pregnancy-feeding.html">임신사 사료급이</a><a href="./barn-layout.html">돈사별 사육현황</a></nav>
 <section class="panel screen-only"><h2>분만사 1~6방</h2><p class="muted">방별 분만 기준일과 포유두수를 설정하세요. 분만일은 포유 1일차이며 분만 전 7일을 포함합니다. 테스트 설정은 현재 브라우저에만 저장되며 실제 사료매입·사육일보 자료는 변경하지 않습니다.</p>
@@ -80,12 +91,20 @@ function drawPreview(){
 const individual=individuals.find(x=>x.id===activeIndividual);const b=individual||batches[selected];$('print').disabled=!valid(b.date);
 if(!valid(b.date)){$('preview').innerHTML='<div class="empty">분만 기준일을 입력한 방을 선택하면 급이표가 표시됩니다.</div>';return}
 let rows='',pre=0,post=0;
+const phaseLabels={
+'pre-entry':['분만 대기','รอคลอด','Chờ đẻ','ब्याउने प्रतीक्षा'],
+'pre-adjust':['분만 전 감량','ลดอาหารก่อนคลอด','Giảm cám trước đẻ','ब्याउनुअघि घटाउने'],
+'farrow-adjust':['분만 직후','หลังคลอด','Sau đẻ','ब्याएपछि'],
+'ramp-phase':['증량','เพิ่มอาหาร','Tăng cám','दाना बढाउने'],
+'peak-phase':['최대량 유지','คงปริมาณสูงสุด','Giữ mức tối đa','अधिकतम मात्रा कायम']
+};
 for(let d=-7;d<=27;d++){const date=shift(b.date,d),q=qty(d,b.heads);if(d<0)pre+=q;else post+=q;
 const phase=x=>x< -7||x>27?'outside':x<=-4?'pre-entry':x<0?'pre-adjust':x<=2?'farrow-adjust':qty(x,b.heads)<peak[b.heads]?'ramp-phase':'peak-phase';
 const group=phase(d),classes=[group,phase(d-1)!==group?'phase-start':'',phase(d+1)!==group?'phase-end':'',date===$('asOf').value?'today':''].join(' ');
-rows+='<tr class="'+classes+'"><td>'+date.slice(5).replace('-','/')+'</td><td><span class="age-tag">('+(d<0?'−'+(-d):d+1)+')</span></td><td>'+num(q/2)+'</td><td>'+num(q/2)+'</td><td>'+num(q)+'</td></tr>';
+let span=1;if(phase(d-1)!==group)while(phase(d+span)===group)span++;
+rows+='<tr class="'+classes+'"><td>'+date.slice(5).replace('-','/')+'</td><td><span class="age-tag">('+(d<0?'−'+(-d):d+1)+')</span></td><td>'+num(q/2)+'</td><td>'+num(q/2)+'</td><td>'+num(q)+'</td>'+(phase(d-1)!==group?'<td rowspan="'+span+'" class="phase-label">'+multi(phaseLabels[group])+'</td>':'')+'</tr>';
 }
-$('preview').innerHTML='<article class="print-sheet"><h2 class="sheet-title">'+multi(labels.title)+'</h2><div class="sheet-meta '+(individual?'individual-meta':'batch-meta')+'">'+(individual?'<div>'+multi(labels.individual,'b')+'<strong>'+esc(individual.id)+' / '+b.heads+'</strong></div>':'')+'<div>'+multi(labels.farrow,'b')+'<strong>'+b.date+'</strong></div><div>'+multi(labels.period,'b')+'<strong>'+shift(b.date,-7).slice(5).replace('-','/')+' – '+shift(b.date,27).slice(5).replace('-','/')+'</strong></div></div><div class="sheet-unit">kg / 모돈 1두 · ต่อแม่สุกร 1 ตัว · mỗi nái · प्रति माउ</div><table class="schedule"><colgroup><col style="width:21%"><col style="width:20%"><col style="width:19%"><col style="width:19%"><col style="width:21%"></colgroup><thead><tr>'+['date','day','am','pm','total'].map(k=>'<th>'+multi(labels[k])+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="4">분만 전 / ก่อนคลอด / Trước đẻ / ब्याउनुअघि (−7 ~ −1)</td><td>'+num(pre)+'</td></tr><tr><td colspan="4">포유 / ให้นม / Nuôi con / दूध खुवाउने (1–28)</td><td>'+num(post)+'</td></tr><tr><td colspan="4">35일 합계 / รวม / Tổng / जम्मा</td><td>'+num(pre+post)+'</td></tr></tfoot></table><div class="notes"><p>※ 분만일 = 포유 1일차. 급이량은 모돈 1두 기준. 식욕이 떨어지거나 이상이 있으면 담당자에게 알리세요.</p><p lang="th">※ วันคลอด = วันที่ 1 ของการให้นม ปริมาณต่อแม่สุกร 1 ตัว หากกินอาหารลดลงหรือมีอาการผิดปกติ ให้แจ้งผู้รับผิดชอบ</p><p lang="vi">※ Ngày đẻ = ngày nuôi con thứ 1. Lượng ăn tính cho mỗi nái. Báo người phụ trách nếu nái ăn kém hoặc có bất thường.</p><p lang="ne">※ ब्याएको दिन = दूध खुवाउने पहिलो दिन। दानाको मात्रा प्रति माउ हो। दाना कम खाए वा असामान्य अवस्था देखिए जिम्मेवार व्यक्तिलाई खबर गर्नुहोस्।</p></div></article>';
+$('preview').innerHTML='<article class="print-sheet"><h2 class="sheet-title">'+multi(labels.title)+'</h2><div class="sheet-meta '+(individual?'individual-meta':'batch-meta')+'">'+(individual?'<div>'+multi(labels.individual,'b')+'<strong>'+esc(individual.id)+' / '+b.heads+'</strong></div>':'')+'<div>'+multi(labels.farrow,'b')+'<strong>'+b.date+'</strong></div><div>'+multi(labels.period,'b')+'<strong>'+shift(b.date,-7).slice(5).replace('-','/')+' – '+shift(b.date,27).slice(5).replace('-','/')+'</strong></div></div><div class="sheet-unit">kg / 모돈 1두 · ต่อแม่สุกร 1 ตัว · mỗi nái · प्रति माउ</div><table class="schedule"><colgroup><col style="width:16%"><col style="width:14%"><col style="width:16%"><col style="width:16%"><col style="width:16%"><col style="width:22%"></colgroup><thead><tr>'+['date','day','am','pm','total'].map(k=>'<th>'+multi(labels[k])+'</th>').join('')+'<th>'+multi(['구간','ช่วง','Giai đoạn','अवधि'])+'</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="4">분만 전 / ก่อนคลอด / Trước đẻ / ब्याउनुअघि (−7 ~ −1)</td><td>'+num(pre)+'</td><td></td></tr><tr><td colspan="4">포유 / ให้นม / Nuôi con / दूध खुवाउने (1–28)</td><td>'+num(post)+'</td><td></td></tr><tr><td colspan="4">35일 합계 / รวม / Tổng / जम्मा</td><td>'+num(pre+post)+'</td><td></td></tr></tfoot></table><div class="notes"><p>※ 분만일 = 포유 1일차. 급이량은 모돈 1두 기준. 식욕이 떨어지거나 이상이 있으면 담당자에게 알리세요.</p><p lang="th">※ วันคลอด = วันที่ 1 ของการให้นม ปริมาณต่อแม่สุกร 1 ตัว หากกินอาหารลดลงหรือมีอาการผิดปกติ ให้แจ้งผู้รับผิดชอบ</p><p lang="vi">※ Ngày đẻ = ngày nuôi con thứ 1. Lượng ăn tính cho mỗi nái. Báo người phụ trách nếu nái ăn kém hoặc có bất thường.</p><p lang="ne">※ ब्याएको दिन = दूध खुवाउने पहिलो दिन। दानाको मात्रा प्रति माउ हो। दाना कम खाए वा असामान्य अवस्था देखिए जिम्मेवार व्यक्तिलाई खबर गर्नुहोस्।</p></div></article>';
 }
 function drawIndividuals(){
 const asOf=valid($('asOf').value)?$('asOf').value:today();
