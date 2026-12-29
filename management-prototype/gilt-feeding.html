@@ -8,17 +8,17 @@
 <section class="panel screen-only"><h2>후보돈 입식 배치 설정</h2><form id="setup">
 <label>배치명 (선택)<input id="name" maxlength="40" placeholder="예: 12월 입식"></label>
 <label>입식일<input id="entry" type="date" required></label>
-<label>입식 일령<input id="age" type="number" required min="160" max="239" step="1" value="160"></label>
+<label>입식 일령<input id="age" type="number" required min="1" max="239" step="1" value="160"></label>
 <label>초교배 예정일<input id="breedDate" readonly></label>
 <h3>관리자 확정 급이량 (kg/두/일)</h3>
 <label>육성돈 사료 (2.6~3.0)<input id="grow" type="number" min="2.6" max="3" step=".1" required value="2.8"></label>
 <label>마름 (2.6~2.8)<input id="thin" type="number" min="2.6" max="2.8" step=".1" required value="2.8"></label>
-<label>적정 (2.4~2.6)<input id="fit" type="number" min="2.4" max="2.6" step=".1" required value="2.5"></label>
+<label>적정 (2.4~2.6)<input id="fit" type="number" min="2.4" max="2.6" step=".1" required value="2.6"></label>
 <label>비만 (2.2)<input id="fat" type="number" value="2.2" readonly></label>
-<label>강정사양 (3.0~3.2)<input id="flush" type="number" min="3" max="3.2" step=".1" required value="3.2"></label>
+<label>초교배 전 (3.0~3.2)<input id="flush" type="number" min="3" max="3.2" step=".1" required value="3.0"></label>
 <label>육성구간 돈사온도 (℃, 선택)<input id="temp" type="number" min="0" max="40" step="1" placeholder="미입력 시 증량 없음"></label>
 <div><button type="submit" class="primary" id="save">배치 급이표 저장</button></div><div><button type="button" id="reset">새 배치</button></div>
-</form><p class="muted">초교배 기준 240일령 · 232일부터 강정사양. 온도를 입력한 경우에만 육성구간에 16℃ 미만 1℃당 0.1kg/일 증량을 반영합니다. 직원용 표에는 확정된 수치만 표시합니다.</p><p id="status" class="muted" role="status">테스트 설정은 이 브라우저에만 저장됩니다.</p></section>
+</form><p class="muted">160일령 미만 무제한 급이 · 160~219일령 육성돈 사료 · 220~231일령 체형별 포유돈 사료 · 232~239일령 초교배 전 급이 · 240일령 초교배 예정. 온도를 입력한 경우에만 육성구간에 16℃ 미만 1℃당 0.1kg/일 증량을 반영합니다. 직원용 표에는 확정된 수치만 표시합니다.</p><p id="status" class="muted" role="status">테스트 설정은 이 브라우저에만 저장됩니다.</p></section>
 <section class="panel screen-only"><h2>등록된 입식 배치</h2><div class="scroll"><table class="records"><thead><tr><th>배치명</th><th>입식일</th><th>입식 일령</th><th>220일령 도달</th><th>초교배 예정일</th><th>관리</th></tr></thead><tbody id="records"></tbody></table></div><div class="toolbar" style="margin-top:12px"><button class="primary" id="print" disabled>A4 급이표 인쇄 / PDF</button><span class="muted">현재 설정을 미리보기로 확인한 후 인쇄하세요.</span></div></section>
 <section id="preview" class="panel"><div class="empty">입식 정보를 입력하면 급이표를 확인할 수 있습니다.</div></section>
 </main><script>
@@ -30,8 +30,8 @@ const shift=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString()
 const at=(b,a)=>shift(b.entry,a-b.age),num=x=>Number(x).toFixed(2);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let rows=[],selected=null;
-const validRecord=b=>b&&valid(b.entry)&&Number.isInteger(b.age)&&b.age>=160&&b.age<=239&&b.grow>=2.6&&b.grow<=3&&b.thin>=2.6&&b.thin<=2.8&&b.fit>=2.4&&b.fit<=2.6&&b.fat===2.2&&b.flush>=3&&b.flush<=3.2&&(b.temp===null||(Number.isInteger(b.temp)&&b.temp>=0&&b.temp<=40));
-try{const parsed=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(parsed))rows=parsed.filter(x=>typeof x.id==='string'&&validRecord(x))}catch(e){}
+const validRecord=b=>b&&valid(b.entry)&&Number.isInteger(b.age)&&b.age>=1&&b.age<=239&&b.grow>=2.6&&b.grow<=3&&b.thin>=2.6&&b.thin<=2.8&&b.fit>=2.4&&b.fit<=2.6&&b.fat===2.2&&b.flush>=3&&b.flush<=3.2&&(b.temp===null||(Number.isInteger(b.temp)&&b.temp>=0&&b.temp<=40));
+try{const parsed=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(parsed))rows=parsed.map(x=>x&&x.programVersion===2?x:{...x,grow:2.8,thin:2.8,fit:2.6,fat:2.2,flush:3.0,temp:null,programVersion:2}).filter(x=>typeof x.id==='string'&&validRecord(x))}catch(e){}
 const l={
 title:['후보돈 사료 급이표','ตารางให้อาหารสุกรสาว','Lịch cho hậu bị ăn','बदली पोथी सुँगुरको दाना तालिका'],
 entry:['입식일 / 일령','วันรับเข้า / อายุ (วัน)','Ngày nhập / Ngày tuổi','भित्र्याएको मिति / उमेर (दिन)'],
@@ -42,21 +42,22 @@ am:['오전','เช้า','Sáng','बिहान'],pm:['오후','บ่า�
 grow:['육성돈 사료','อาหารสุกรรุ่น','Cám heo sinh trưởng','बढ्दो सुँगुरको दाना'],
 lact:['포유돈 사료','อาหารแม่สุกรให้นม','Cám nái nuôi con','दूध खुवाउने माउको दाना'],
 thin:['마름','ผอม','Gầy','दुब्लो'],fit:['적정','พอดี','Vừa','ठीक'],fat:['비만','อ้วน','Béo','मोटो'],
-flush:['강정사양','เพิ่มอาหารก่อนผสม','Tăng cám trước phối giống','प्रजननअघि दाना वृद्धि'],
+unlimited:['무제한 급이','ให้อาหารไม่จำกัด','Cho ăn tự do','इच्छाअनुसार दाना'],
+flush:['초교배 전','เพิ่มอาหารก่อนผสม','Tăng cám trước phối giống','प्रजननअघि दाना वृद्धि'],
 inseminate:['초교배 예정','กำหนดผสมครั้งแรก','Dự kiến phối giống lần đầu','पहिलो प्रजननको योजना']
 };
 const multi=(a)=>esc(a[0])+'<span class="langs" lang="th">'+esc(a[1])+'</span><span class="langs" lang="vi">'+esc(a[2])+'</span><span class="langs" lang="ne">'+esc(a[3])+'</span>';
-function read(){const b={name:$('name').value.trim(),entry:$('entry').value};for(const k of ['age','grow','thin','fit','fat','flush'])b[k]=$ (k).value===''?NaN:Number($(k).value);b.temp=$('temp').value===''?null:Number($('temp').value);return b}
+function read(){const b={name:$('name').value.trim(),entry:$('entry').value,programVersion:2};for(const k of ['age','grow','thin','fit','fat','flush'])b[k]=$ (k).value===''?NaN:Number($(k).value);b.temp=$('temp').value===''?null:Number($('temp').value);return b}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(rows));$('status').textContent='현재 브라우저에 배치 설정 저장 완료';}catch(e){$('status').textContent='저장 실패 · 현재 화면에서만 유지됩니다.'}}
 function apply(b){for(const k of fields)$(k).value=b[k]??'';render()}
 function reset(){selected=null;$('setup').reset();$('entry').value=today();$('save').textContent='배치 급이표 저장';render()}
 function range(b,start,end){const a=Math.max(b.age,start);if(a>end)return null;return '<div class="duration">'+at(b,a)+'<br>~ '+at(b,end)+'</div><span>'+a+'–'+end+'</span>'}
 function renderPreview(){
- const b=read();$('print').disabled=!validRecord(b);$('breedDate').value=valid(b.entry)&&Number.isInteger(b.age)&&b.age>=160&&b.age<=239?at(b,240):'';
+ const b=read();$('print').disabled=!validRecord(b);$('breedDate').value=valid(b.entry)&&Number.isInteger(b.age)&&b.age>=1&&b.age<=239?at(b,240):'';
  if(!validRecord(b)){$('preview').innerHTML='<div class="empty">입식일과 급이량 설정 범위를 확인하세요.</div>';return}
- const growth=b.grow+(b.temp===null?0:Math.max(0,16-b.temp)*0.1),r1=range(b,160,219),r2=range(b,220,231),r3=range(b,232,239);
+ const growth=b.grow+(b.temp===null?0:Math.max(0,16-b.temp)*0.1),r0=range(b,1,159),r1=range(b,160,219),r2=range(b,220,231),r3=range(b,232,239);
  const dose=q=>'<td class="dose">'+num(q/2)+'</td><td class="dose">'+num(q/2)+'</td><td class="dose">'+num(q)+'</td>';
- const rowsHtml=(r1?'<tr><td>'+r1+'</td><td>'+multi(l.grow)+'</td>'+dose(growth)+'</tr>':'')+
+ const rowsHtml=(r0?'<tr><td>'+r0+'</td><td>'+multi(l.grow)+'</td><td colspan="3" class="dose">'+multi(l.unlimited)+'</td></tr>':'')+(r1?'<tr><td>'+r1+'</td><td>'+multi(l.grow)+'</td>'+dose(growth)+'</tr>':'')+
  (r2?['thin','fit','fat'].map((k,i)=>'<tr class="switch">'+(i===0?'<td rowspan="3">'+r2+'</td>':'')+'<td>'+multi(l.lact)+'<span class="body-label '+k+'">'+multi(l[k])+'</span></td>'+dose(b[k])+'</tr>').join(''):'')+
  (r3?'<tr class="flush"><td>'+r3+'</td><td>'+multi(l.lact)+'<span class="body-label">'+multi(l.flush)+'</span></td>'+dose(b.flush)+'</tr>':'')+
  '<tr class="breed"><td class="duration">'+at(b,240)+'<br>240</td><td>'+multi(l.inseminate)+'</td><td colspan="3">—</td></tr>';
