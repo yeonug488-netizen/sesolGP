@@ -63,7 +63,7 @@ const shift=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString()
 const diff=(a,b)=>(Date.parse(a+'T00:00:00Z')-Date.parse(b+'T00:00:00Z'))/86400000;
 const base=[2,2,2,2.5,3,3.5,4,4.5,5,5,5.5,6,6.5,7,7.5,8,8.5,8.5];
 const peak={10:6.5,11:7,12:7.5,13:8,14:8.5};
-const highThreshold=heads=>Math.max(7.5,peak[heads]);
+const highThreshold=heads=>peak[heads];
 const highLabels=heads=>{const n=String(highThreshold(heads)),ne=n.replace(/[0-9]/g,d=>'०१२३४५६७८९'[Number(d)]).replace('.','.');
 return [n+'kg 이상',n+' กก. ขึ้นไป','Từ '+n.replace('.',',')+' kg',ne+' kg वा बढी']};
 const qty=(offset,heads)=>offset< -7||offset>27?null:offset<0?(offset<=-4?2.8:2.6):Math.min(base[Math.min(offset,17)],peak[heads]);
