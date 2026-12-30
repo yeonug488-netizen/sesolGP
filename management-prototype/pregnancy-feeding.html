@@ -7,10 +7,11 @@
 .age-tag{display:inline-block;padding:1px 6px;border:1px solid #8799af;border-radius:4px;background:#eef2f7;color:#43546b;font-size:.82em;font-weight:700;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}.duration+.age-tag,.date .age-tag{margin-top:5px}@media print{.age-tag{padding:0 1.4mm;border:.6pt solid #65758a;background:#f0f2f5;color:#34445a;font-size:8.5pt;line-height:1.15}.duration+.age-tag,.date .age-tag{margin-top:1mm}}
 </style></head><body><header><h1>새솔GP 경영관리</h1><div>임신사 사료급이</div></header><main>
 <nav><a href="./">자금지출계획</a><a href="./feed-management.html">사료관리</a><a href="./farrowing-feeding.html">분만사 사료급이</a><a href="./gilt-feeding.html">후보돈 사료급이</a><a class="active" href="./pregnancy-feeding.html">임신사 사료급이</a></nav>
-<section class="panel screen-only"><h2>임신돈 교배 배치 설정</h2><form id="setup"><label>배치명 (선택)<input id="name" maxlength="40" placeholder="예: 52주차 교배"></label><label>교배 기준일<input id="mating" type="date" required></label><label>급이 단위<select id="mode"><option value="daily">하루 총량</option><option value="split">하루 2회 (오전·오후 균등)</option></select></label><label>분만사 이동 예정일<input id="move" readonly></label><div><button type="submit" id="save" class="primary">급이표 저장</button> <button type="button" id="reset">새 배치</button></div></form><p class="muted">교배 기준일을 급이 1일차로 계산합니다. 초기 28일 / 중기 56일 / 말기 24일 종료 후 분만사 전입 예정일을 표시합니다. 실제 이동일은 현장 일정에 맞춰 확인하세요.</p><p id="status" class="muted" role="status">테스트 설정은 현재 브라우저에 저장됩니다.</p></section>
+<section class="panel screen-only"><h2>주차별 임신사 급이 배치</h2><div class="toolbar"><label>관리 기준일<input id="weekRef" type="date"></label><button id="weekRefresh" type="button">교배자료 새로고침</button></div><p class="muted" id="weekStatus" role="status">개체별 교배자료 불러오는 중</p><div class="scroll"><table class="records"><thead><tr><th>교배주차</th><th>교배 기준일</th><th>임신 경과일</th><th>급이 구간</th><th>분만사 이동 예정</th><th>계산 대상</th><th>급이표</th></tr></thead><tbody id="weekRecords"></tbody></table></div><p class="muted">동일 월~일 교배 그룹의 교배 건수가 가장 많은 날짜를 대표 기준일로 사용합니다(동률이면 이른 날짜). 이동 예정일은 교배 후 107일이며 실제 이동 여부는 현장에서 확인하세요. 미확인 사고·도태·폐사·분만 및 이후 재교배 개체는 최신 기록에 따라 제외합니다.</p></section>
+<section class="panel screen-only"><h2>임신돈 교배 배치 설정</h2><form id="setup"><label>배치명 (선택)<input id="name" maxlength="40" placeholder="예: 52주차 교배"></label><label>교배 기준일<input id="mating" type="date" required></label><label>급이 단위<select id="mode"><option value="daily">하루 총량</option><option value="split">하루 2회 (오전·오후 균등)</option></select></label><label>분만사 이동 예정일<input id="move" readonly></label><div><button type="submit" id="save" class="primary">급이표 저장</button> <button type="button" id="reset">새 배치</button></div></form><p class="muted">교배 기준일을 급이 1일차로 계산합니다. 초기 28일 / 중기 56일 / 말기 24일 기준이며, 분만사 이동 예정일은 교배 후 107일(분만 7일 전)입니다. 실제 이동일은 현장 일정에 맞춰 확인하세요.</p><p id="status" class="muted" role="status">테스트 설정은 현재 브라우저에 저장됩니다.</p></section>
 <section class="panel screen-only"><h2>등록된 교배 배치</h2><div class="scroll"><table class="records"><thead><tr><th>배치명</th><th>교배 기준일</th><th>중기 시작</th><th>말기 시작</th><th>분만사 이동 예정</th><th>관리</th></tr></thead><tbody id="records"></tbody></table></div><div class="toolbar" style="margin-top:12px"><button id="print" class="primary" disabled>A4 급이표 인쇄 / PDF</button></div></section>
 <section class="panel" id="preview"></section></main>
-<script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id),KEY='sesolgp-management-pregnancy-feeding-test-v1';
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -20,6 +21,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const rates={first:{thin:[2.8,2.4,3.0],fit:[2.6,2.2,2.8],fat:[2.4,2.0,2.6]},older:{thin:[3.0,2.4,3.2],fit:[2.8,2.2,3.0],fat:[2.4,2.0,2.8]}};
 const l={
 title:['임신돈 사료 급이표','ตารางให้อาหารแม่สุกรตั้งท้อง','Lịch cho nái mang thai ăn','गर्भवती माउको दाना तालिका'],
+week:['교배주차','สัปดาห์ผสมพันธุ์','Tuần phối giống','प्रजनन हप्ता'],
 mating:['교배 기준일','วันผสมอ้างอิง','Ngày phối giống','प्रजननको आधार मिति'],
 move:['분만사 이동 예정일','วันย้ายเข้าห้องคลอดที่คาดไว้','Ngày dự kiến chuyển vào chuồng đẻ','ब्याउने कक्षमा सार्ने अनुमानित मिति'],
 parity:['구분','ประเภท','Nhóm','प्रकार'],body:['체형','สภาพร่างกาย','Thể trạng','शरीरको अवस्था'],
@@ -35,19 +37,63 @@ let rows=[],selected=null;try{const r=JSON.parse(localStorage.getItem(KEY)||'[]'
 const read=()=>({name:$('name').value.trim(),mating:$('mating').value,mode:$('mode').value});
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(rows));$('status').textContent='현재 브라우저에 배치 저장 완료'}catch(e){$('status').textContent='저장 실패 · 화면에서만 유지됩니다'}}
 function preview(){
-const b=read();$('print').disabled=!good(b);$('move').value=valid(b.mating)?shift(b.mating,108):'';
+const b=read();$('print').disabled=!good(b);$('move').value=valid(b.mating)?shift(b.mating,107):'';
 if(!good(b)){$('preview').innerHTML='<div class="empty">교배 기준일을 확인하세요.</div>';return}
 const date=(a,z)=>'<span class="date">'+shift(b.mating,a)+'<br>~ '+shift(b.mating,z)+'<br><span class="age-tag">('+(a+1)+'–'+(z+1)+')</span></span>';
 const dose=(q,i)=>'<td class="dose '+['early','mid','late'][i]+'">'+q.toFixed(1)+(b.mode==='split'?'<small>'+(q/2).toFixed(2)+' / '+(q/2).toFixed(2)+'</small>':'')+'</td>';
 const body=['first','older'].map(p=>['thin','fit','fat'].map((k,i)=>'<tr>'+(i===0?'<td rowspan="3" class="parity">'+multi(l[p])+'</td>':'')+'<td class="'+k+'"><b>'+multi(l[k])+'</b></td>'+rates[p][k].map(dose).join('')+'</tr>').join('')).join('');
-const split=b.mode==='split';
-$('preview').innerHTML='<article class="sheet"><h2 class="sheet-title">'+multi(l.title)+'</h2><div class="meta"><div>'+multi(l.mating)+'<strong>'+b.mating+'</strong></div><div>'+multi(l.move)+'<strong>'+shift(b.mating,108)+'</strong></div></div><p class="unit">kg/두/일 · kg/ตัว/วัน · kg/con/ngày · kg/माउ/दिन'+(split?' · 오전 / 오후 · เช้า / บ่าย · Sáng / Chiều · बिहान / दिउँसो':'')+'</p><table class="feed"><thead><tr><th>'+multi(l.parity)+'</th><th>'+multi(l.body)+'</th><th class="early">'+multi(l.early)+date(0,27)+'</th><th class="mid">'+multi(l.mid)+date(28,83)+'</th><th class="late">'+multi(l.late)+date(84,107)+'</th></tr></thead><tbody>'+body+'</tbody></table><div class="notes"><p><b>+ 표시 개체만 하루 0.2kg 추가 급이</b>'+ (split?' (오전 +0.1kg / 오후 +0.1kg)':'')+' · 관리자가 육안으로 마르다고 판단하여 표시한 모돈에만 적용합니다.</p><p lang="th">เฉพาะแม่สุกรที่ผู้จัดการทำเครื่องหมาย + เพราะเห็นว่าผอม ให้เพิ่มอาหาร 0.2 กก./วัน'+(split?' (เช้า +0.1 กก. / บ่าย +0.1 กก.)':'')+'</p><p lang="vi">Chỉ tăng 0,2 kg cám/ngày cho nái gầy được người quản lý đánh dấu +.'+(split?' (sáng +0,1 kg / chiều +0,1 kg)':'')+'</p><p lang="ne">व्यवस्थापकले हेर्दा दुब्लो ठानेर + चिन्ह लगाएका माउलाई मात्र दैनिक ०.२ kg थप दाना दिनुहोस्।'+(split?' (बिहान +०.१ kg / दिउँसो +०.१ kg)':'')+'</p></div></article>';
+const split=b.mode==='split',week=shift(b.mating,-((new Date(b.mating+'T00:00:00Z').getUTCDay()+6)%7));
+$('preview').innerHTML='<article class="sheet"><h2 class="sheet-title">'+multi(l.title)+'</h2><div style="text-align:center;margin:0 0 8px;font-weight:700">'+multi(l.week)+'<strong style="display:block;font-size:18px">'+week+' ~ '+shift(week,6)+'</strong></div><div class="meta"><div>'+multi(l.mating)+'<strong>'+b.mating+'</strong></div><div>'+multi(l.move)+'<strong>'+shift(b.mating,107)+'</strong></div></div><p class="unit">kg/두/일 · kg/ตัว/วัน · kg/con/ngày · kg/माउ/दिन'+(split?' · 오전 / 오후 · เช้า / บ่าย · Sáng / Chiều · बिहान / दिउँसो':'')+'</p><table class="feed"><thead><tr><th>'+multi(l.parity)+'</th><th>'+multi(l.body)+'</th><th class="early">'+multi(l.early)+date(0,27)+'</th><th class="mid">'+multi(l.mid)+date(28,83)+'</th><th class="late">'+multi(l.late)+date(84,107)+'</th></tr></thead><tbody>'+body+'</tbody></table><div class="notes"><p><b>+ 표시 개체만 하루 0.2kg 추가 급이</b>'+ (split?' (오전 +0.1kg / 오후 +0.1kg)':'')+' · 관리자가 육안으로 마르다고 판단하여 표시한 모돈에만 적용합니다.</p><p lang="th">เฉพาะแม่สุกรที่ผู้จัดการทำเครื่องหมาย + เพราะเห็นว่าผอม ให้เพิ่มอาหาร 0.2 กก./วัน'+(split?' (เช้า +0.1 กก. / บ่าย +0.1 กก.)':'')+'</p><p lang="vi">Chỉ tăng 0,2 kg cám/ngày cho nái gầy được người quản lý đánh dấu +.'+(split?' (sáng +0,1 kg / chiều +0,1 kg)':'')+'</p><p lang="ne">व्यवस्थापकले हेर्दा दुब्लो ठानेर + चिन्ह लगाएका माउलाई मात्र दैनिक ०.२ kg थप दाना दिनुहोस्।'+(split?' (बिहान +०.१ kg / दिउँसो +०.१ kg)':'')+'</p></div></article>';
 }
-function records(){$('records').innerHTML=rows.map((x,i)=>'<tr class="'+(x.id===selected?'selected':'')+'"><td>'+esc(x.name||x.mating)+'</td><td>'+x.mating+'</td><td>'+shift(x.mating,28)+'</td><td>'+shift(x.mating,84)+'</td><td>'+shift(x.mating,108)+'</td><td><button data-open="'+i+'">열기 / 수정</button> <button data-delete="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="6">등록된 교배 배치 없음</td></tr>'}
+function records(){$('records').innerHTML=rows.map((x,i)=>'<tr class="'+(x.id===selected?'selected':'')+'"><td>'+esc(x.name||x.mating)+'</td><td>'+x.mating+'</td><td>'+shift(x.mating,28)+'</td><td>'+shift(x.mating,84)+'</td><td>'+shift(x.mating,107)+'</td><td><button data-open="'+i+'">열기 / 수정</button> <button data-delete="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="6">등록된 교배 배치 없음</td></tr>'}
 function draw(){preview();records()}
 function reset(){selected=null;$('setup').reset();$('mating').value=today();$('save').textContent='급이표 저장';draw()}
 $('setup').addEventListener('input',preview);$('setup').addEventListener('change',preview);$('setup').addEventListener('submit',e=>{e.preventDefault();const b=read();if(!good(b))return;b.id=selected||Date.now().toString();rows=rows.filter(x=>x.id!==b.id);rows.push(b);selected=b.id;persist();$('save').textContent='수정 저장';draw()});
 $('records').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const x=rows[Number(b.dataset.open??b.dataset.delete)];if(!x)return;if(b.dataset.open!==undefined){selected=x.id;$('name').value=x.name;$('mating').value=x.mating;$('mode').value=x.mode;$('save').textContent='수정 저장';draw()}else if(confirm('이 테스트 배치 설정을 삭제할까요?')){rows=rows.filter(y=>y.id!==x.id);persist();if(selected===x.id)reset();else draw()}});
 $('reset').onclick=reset;$('print').onclick=()=>{if(good(read()))window.print()};reset();
+const dayDiff=(a,b)=>(Date.parse(a)-Date.parse(b))/86400000;
+const monday=d=>shift(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7));
+const parityParts=v=>String(v||'').match(/^(\d+)-(\d+)$/)?.slice(1).map(Number);
+function cohortRows(ref,asOf,events,farrows,exits){
+ const cutoff=ref<asOf?ref:asOf,mates=new Map(),acc=new Map(),lastF=new Map(),out=new Set();
+ const update=(map,id,row)=>{if(!map.has(id)||map.get(id).date<row.date)map.set(id,row)};
+ for(const f of farrows)if(f.date<=cutoff)update(lastF,f.id,f);
+ for(const x of exits)if(x.date<=cutoff)out.add(x.id);
+ for(const e of events){if(e.event_date>cutoff)continue;const x={...e,date:e.event_date};if(e.kind==='mate')update(mates,e.id,x);if(e.kind==='accident')update(acc,e.id,x);if(e.kind==='farrow')update(lastF,e.id,x);if(e.kind==='sale'||e.kind==='death')out.add(e.id)}
+ const groups=new Map();
+ for(const [id,m] of mates){
+  if(out.has(id)||(lastF.get(id)?.date||'')>=m.date||dayDiff(ref,m.date)>115)continue;
+  const a=acc.get(id),mp=parityParts(m.parity),ap=parityParts(a?.parity),same=a?.date===m.date&&a.note==='재발정'&&mp&&ap&&mp[0]===ap[0]&&mp[1]===ap[1]+1;
+  if(a&&a.date>=m.date&&!same)continue;
+  const w=monday(m.date);if(!groups.has(w))groups.set(w,[]);groups.get(w).push(m);
+ }
+ return [...groups].sort((a,b)=>a[0].localeCompare(b[0])).flatMap(([week,items])=>{
+  const counts=new Map();for(const x of items)counts.set(x.date,(counts.get(x.date)||0)+1);
+  const mating=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0][0],move=shift(mating,107),age=dayDiff(ref,mating);
+  if(move<=ref||age<0)return [];
+  return [{week,mating,move,age,count:items.length,stage:age<28?'초기':age<84?'중기':'말기'}];
+ });
+}
+let weekData=null,weekGroups=[];
+$('weekRef').value=today()===monday(today())?today():shift(monday(today()),7);
+function drawWeeks(){
+ const ref=$('weekRef').value;if(!weekData||!valid(ref))return;
+ weekGroups=cohortRows(ref,today(),weekData.events,weekData.farrows,weekData.exits);
+ $('weekRecords').innerHTML=weekGroups.map((g,i)=>'<tr><td>'+g.week+' ~ '+shift(g.week,6).slice(5)+'</td><td>'+g.mating+'</td><td>'+g.age+'일</td><td>'+g.stage+'</td><td>'+g.move+'</td><td>'+g.count+'두</td><td><button data-week="'+i+'">급이표 열기</button></td></tr>').join('')||'<tr><td colspan="7">해당 기준일의 교배 그룹 없음</td></tr>';
+ $('weekStatus').textContent='교배자료 기준 '+today()+' · '+weekGroups.length+'개 주차 · 실제 이동 미확인(예정일 기준)';
+}
+async function loadWeeks(){
+ $('weekStatus').textContent='개체별 교배자료 불러오는 중…';$('weekRefresh').disabled=true;
+ try{
+  const sb=supabase.createClient('https://lmjubklvkstkmwywpmth.supabase.co','sb_publishable_3p5fYCKSGbWIB7V4vd8qzg_q0E7VzF2');
+  const files=['farrow-detail-2026-early-268-417.json','farrow-detail-2026-early-118-267.json','farrow-detail-2026-early-1-117.json','farrow-detail-2025.json','farrow-detail-2026-sep-nov-1-151.json','farrow-detail-2026-gap-1-174.json','farrow-detail-2026-gap-175-324.json','sow-exit-2025-2026.json'];
+  const all=await Promise.all(files.map(async f=>{const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw Error(f);return r.json()}));
+  const events=[];for(let offset=0;;offset+=500){const r=await sb.from('sow_management_events').select('id,kind,event_date,parity,note').order('event_date',{ascending:false}).order('id').order('kind').range(offset,offset+499);if(r.error)throw Error(r.error.message);events.push(...r.data);if(r.data.length<500)break}
+  weekData={events,farrows:all.slice(0,-1).flatMap(x=>x.rows),exits:all.at(-1).rows};drawWeeks();
+ }catch(e){$('weekStatus').textContent='교배자료를 불러오지 못했습니다. 새로고침하거나 기존 수동 급이표를 사용하세요.';console.error(e)}finally{$('weekRefresh').disabled=false}
+}
+$('weekRef').onchange=drawWeeks;$('weekRefresh').onclick=loadWeeks;
+$('weekRecords').addEventListener('click',e=>{const btn=e.target.closest('button[data-week]');if(!btn)return;const g=weekGroups[Number(btn.dataset.week)];if(!g)return;selected=null;$('name').value=g.week+' 교배주차';$('mating').value=g.mating;$('save').textContent='급이표 저장';draw();$('preview').scrollIntoView({behavior:'smooth',block:'start'})});
+loadWeeks();
 })();
 </script></body></html>
