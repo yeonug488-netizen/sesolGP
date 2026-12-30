@@ -25,6 +25,22 @@
 .schedule .phase-label .langs{font-size:7pt;line-height:1.2}
 .schedule tbody tr td{color:#111!important}
 }
+ .standard-bulk{display:none}
+.standard-sheet .schedule td:nth-child(2),.standard-sheet .schedule td:nth-child(3){font-weight:750;font-size:19px}
+.standard-sheet .schedule td:nth-child(4){font-weight:600;font-size:16px}
+@media print{
+.standard-sheet .schedule td{height:4.25mm;padding:.2mm .8mm;font-size:10.5pt}
+.standard-sheet .schedule td:nth-child(2),.standard-sheet .schedule td:nth-child(3){font-size:11.5pt;font-weight:750}
+.standard-sheet .schedule td:nth-child(4){font-size:10.5pt;font-weight:600}
+.standard-sheet .schedule tfoot td{height:auto;font-size:7.5pt}
+.standard-sheet .sheet-title{font-size:15pt}
+.standard-sheet .notes{font-size:7pt}
+.standard-sheet .schedule .age-tag{font-size:8pt}
+body.bulk-print #preview{display:none!important}
+body.bulk-print .standard-bulk{display:block!important}
+.standard-bulk .standard-sheet{break-after:page;break-inside:avoid-page}
+.standard-bulk .standard-sheet:last-child{break-after:auto}
+}
 </style></head><body><header><h1>새솔GP 경영관리</h1><div>분만사 사료급이</div></header><main>
 <nav><a href="./">자금지출계획</a><a href="./feed-management.html">사료관리</a><a class="active" href="./farrowing-feeding.html">분만사 사료급이</a><a href="./gilt-feeding.html">후보돈 사료급이</a><a href="./pregnancy-feeding.html">임신사 사료급이</a><a href="./barn-layout.html">돈사별 사육현황</a></nav>
 <section class="panel screen-only"><h2>분만사 1~6방</h2><p class="muted">방별 분만 기준일과 포유두수를 설정하세요. 분만일은 포유 1일차이며 분만 전 7일을 포함합니다. 테스트 설정은 현재 브라우저에만 저장되며 실제 사료매입·사육일보 자료는 변경하지 않습니다.</p>
@@ -33,6 +49,8 @@
 <section class="panel screen-only"><h2>개체별 급이량 점검 · 조정</h2><p class="muted">이미 분만한 모돈 또는 방 기준일과 실제 분만일이 다른 모돈은 이곳에서 별도로 계산합니다. 실제 급이량은 점검 당시 하루 합계(kg/두)만 입력하세요. 기존 방 설정에는 영향이 없습니다.</p>
 <form id="individualForm" class="toolbar"><label>개체번호 <input id="sowId" required maxlength="40" placeholder="이각번호"></label><label>실제 분만일 <input id="sowDate" type="date" required></label><label>포유두수 <select id="sowHeads"><option>10</option><option>11</option><option selected>12</option><option>13</option><option>14</option></select></label><label>현재 하루 급이량 (kg) <input id="sowActual" type="number" min="0" max="30" step="0.05" placeholder="선택"></label><button class="primary" type="submit">개체 계산 · 저장</button><button id="sowReset" type="button">입력 초기화</button></form>
 <div class="scroll"><table class="batch-table"><thead><tr><th>개체번호</th><th>실제 분만일</th><th>포유두수</th><th>조회일 포유일차</th><th>오전 kg</th><th>오후 kg</th><th>권장 합계 kg</th><th>점검 당시 급이량 / 조정 필요량</th><th>관리</th></tr></thead><tbody id="sowRows"></tbody></table></div><p id="sowStatus" class="muted" role="status"></p></section>
+<section class="panel screen-only"><h2>포유두수별 표준 사료급이표</h2><p class="muted">분만일을 D-Day로 두고 D-7부터 D+28까지 표시합니다. 날짜 입력 없이 실제 포유두수에 맞는 급이표를 사용하세요.</p><div class="toolbar" id="standardButtons"><button data-standard="10">10두</button><button data-standard="11">11두</button><button data-standard="12">12두</button><button data-standard="13">13두</button><button data-standard="14">14두</button><button id="printStandardSelected" disabled>선택 표준 급이표 인쇄</button><button class="primary" id="printStandardAll">표준 급이표 5종 일괄 인쇄 / PDF</button></div></section>
+<section id="standardBulk" class="standard-bulk"></section>
 <section class="panel" id="preview"><div class="empty">분만 기준일을 입력한 방을 선택하면 급이표가 표시됩니다.</div></section>
 </main>
 <script>
@@ -48,7 +66,7 @@ const peak={10:6.5,11:7,12:7.5,13:8,14:8.5};
 const qty=(offset,heads)=>offset< -7||offset>27?null:offset<0?(offset<=-4?2.8:2.6):Math.min(base[Math.min(offset,17)],peak[heads]);
 const num=v=>v.toFixed(2);
 const empty=()=>Array.from({length:6},()=>({date:'',heads:12}));
-let batches=empty(),selected=0,individuals=[],activeIndividual=null,editing=null;
+let batches=empty(),selected=0,individuals=[],activeIndividual=null,activeStandard=null,editing=null;
 const IKEY=KEY+'-individuals';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(saved)&&saved.length===6)batches=saved.map(x=>({date:valid(x?.date)?x.date:'',heads:peak[x?.heads]?Number(x.heads):12}));}catch(e){}
@@ -74,9 +92,10 @@ const multi=(a,tag='span')=>'<'+tag+'>'+a[0]+'<span class="langs" lang="th">'+a[
 function drawBatches(){
 const a=valid($('asOf').value)?$('asOf').value:today();
 $('batches').innerHTML=batches.map((b,i)=>{const d=valid(b.date)?diff(a,b.date):null;const q=d===null?null:qty(d,b.heads);const day=d===null?'미설정':d<-7?'입식 대기':d<0?'분만 전 '+d+'일':d<=27?'포유 '+(d+1)+'일차':'급이표 종료';
-return '<tr class="'+(activeIndividual===null&&selected===i?'selected':'')+'"><th scope="row">'+(i+1)+'방</th><td><input aria-label="'+(i+1)+'방 분만 기준일" type="date" data-date="'+i+'" value="'+b.date+'"></td><td><select aria-label="'+(i+1)+'방 포유두수" data-heads="'+i+'">'+[10,11,12,13,14].map(n=>'<option value="'+n+'" '+(n===b.heads?'selected':'')+'>'+n+'두</option>').join('')+'</select></td><td>'+day+'</td><td>'+(q===null?'—':num(q/2))+'</td><td>'+(q===null?'—':num(q/2))+'</td><td><button data-select="'+i+'" '+(!b.date?'disabled':'')+'>'+ (activeIndividual===null&&selected===i?'선택됨':'급이표 보기')+'</button></td></tr>'}).join('');
+return '<tr class="'+(activeStandard===null&&activeIndividual===null&&selected===i?'selected':'')+'"><th scope="row">'+(i+1)+'방</th><td><input aria-label="'+(i+1)+'방 분만 기준일" type="date" data-date="'+i+'" value="'+b.date+'"></td><td><select aria-label="'+(i+1)+'방 포유두수" data-heads="'+i+'">'+[10,11,12,13,14].map(n=>'<option value="'+n+'" '+(n===b.heads?'selected':'')+'>'+n+'두</option>').join('')+'</select></td><td>'+day+'</td><td>'+(q===null?'—':num(q/2))+'</td><td>'+(q===null?'—':num(q/2))+'</td><td><button data-select="'+i+'" '+(!b.date?'disabled':'')+'>'+ (activeStandard===null&&activeIndividual===null&&selected===i?'선택됨':'급이표 보기')+'</button></td></tr>'}).join('');
 }
 function drawPreview(){
+if(activeStandard!==null){$('print').disabled=false;$('preview').innerHTML=standardSheet(activeStandard);return}
 const individual=individuals.find(x=>x.id===activeIndividual);const b=individual||batches[selected];$('print').disabled=!valid(b.date);
 if(!valid(b.date)){$('preview').innerHTML='<div class="empty">분만 기준일을 입력한 방을 선택하면 급이표가 표시됩니다.</div>';return}
 let rows='',pre=0,post=0;
@@ -93,21 +112,42 @@ rows+='<tr class="'+classes+'"><td>'+date.slice(5).replace('-','/')+'</td><td><s
 }
 $('preview').innerHTML='<article class="print-sheet"><h2 class="sheet-title">'+multi(labels.title)+'</h2><div class="sheet-meta '+(individual?'individual-meta':'batch-meta')+'">'+(individual?'<div>'+multi(labels.individual,'b')+'<strong>'+esc(individual.id)+' / '+b.heads+'</strong></div>':'')+'<div>'+multi(labels.farrow,'b')+'<strong>'+b.date+'</strong></div><div>'+multi(labels.period,'b')+'<strong>'+shift(b.date,-7).slice(5).replace('-','/')+' – '+shift(b.date,27).slice(5).replace('-','/')+'</strong></div></div><div class="sheet-unit">kg / 모돈 1두 · ต่อแม่สุกร 1 ตัว · mỗi nái · प्रति माउ</div><table class="schedule"><colgroup><col style="width:16%"><col style="width:14%"><col style="width:16%"><col style="width:16%"><col style="width:16%"><col style="width:22%"></colgroup><thead><tr>'+['date','day','am','pm','total'].map(k=>'<th>'+multi(labels[k])+'</th>').join('')+'<th>'+multi(['구간','ช่วง','Giai đoạn','अवधि'])+'</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="4">분만 전 / ก่อนคลอด / Trước đẻ / ब्याउनुअघि (−7 ~ −1)</td><td>'+num(pre)+'</td><td></td></tr><tr><td colspan="4">포유 / ให้นม / Nuôi con / दूध खुवाउने (1–28)</td><td>'+num(post)+'</td><td></td></tr><tr><td colspan="4">35일 합계 / รวม / Tổng / जम्मा</td><td>'+num(pre+post)+'</td><td></td></tr></tfoot></table><div class="notes"><p>※ 분만일 = 포유 1일차. 급이량은 모돈 1두 기준. 식욕이 떨어지거나 이상이 있으면 담당자에게 알리세요.</p><p lang="th">※ วันคลอด = วันที่ 1 ของการให้นม ปริมาณต่อแม่สุกร 1 ตัว หากกินอาหารลดลงหรือมีอาการผิดปกติ ให้แจ้งผู้รับผิดชอบ</p><p lang="vi">※ Ngày đẻ = ngày nuôi con thứ 1. Lượng ăn tính cho mỗi nái. Báo người phụ trách nếu nái ăn kém hoặc có bất thường.</p><p lang="ne">※ ब्याएको दिन = दूध खुवाउने पहिलो दिन। दानाको मात्रा प्रति माउ हो। दाना कम खाए वा असामान्य अवस्था देखिए जिम्मेवार व्यक्तिलाई खबर गर्नुहोस्।</p></div></article>';
 }
+function standardSheet(heads){
+ const title=['표준 분만사 사료급이표','ตารางให้อาหารแม่สุกรในห้องคลอดมาตรฐาน','Lịch cho nái nuôi con ăn tiêu chuẩn','ब्याउने कक्षको मानक दाना तालिका'];
+ const headsLabel=['포유두수','จำนวนลูกสุกรที่เลี้ยง','Số con đang bú','दूध चुस्ने पाठापाठी'];
+ const periodLabel=['분만일 기준','อ้างอิงวันคลอด','Theo ngày đẻ','ब्याउने दिनको आधारमा'];
+ const phaseLabels={'pre-phase':['분만 전','ก่อนคลอด','Trước đẻ','ब्याउनुअघि'],'feeding-phase':['포유 급이','ให้อาหารแม่สุกรให้นม','Cho nái nuôi con ăn','दूध खुवाउने माउको दाना'],'high-phase':['7.5kg 이상','7.5 กก. ขึ้นไป','Từ 7,5 kg','७.५ kg वा बढी']};
+ const amount=d=>qty(Math.min(d,27),heads);
+ const phase=d=>d< -7||d>28?'outside':d<0?'pre-phase':amount(d)>=7.5?'high-phase':'feeding-phase';
+ let rows='',pre=0,post=0;
+ for(let d=-7;d<=28;d++){
+  const q=amount(d),group=phase(d),first=phase(d-1)!==group;let span=1;if(first)while(phase(d+span)===group)span++;
+  if(d<0)pre+=q;else post+=q;
+  const day=d<0?'D'+d:d===0?'D-Day':'D+'+d;
+  const cls=[group,d===-7?'entry-highlight':'',d===0?'birth-highlight':'',first?'phase-start':'',phase(d+1)!==group?'phase-end':''].join(' ');
+  rows+='<tr class="'+cls+'"><td><span class="age-tag">'+day+'</span></td><td>'+num(q/2)+'</td><td>'+num(q/2)+'</td><td>'+num(q)+'</td>'+(first?'<td rowspan="'+span+'" class="phase-label">'+multi(phaseLabels[group])+'</td>':'')+'</tr>';
+ }
+ return '<article class="print-sheet standard-sheet"><h2 class="sheet-title">'+multi(title)+'</h2><div class="sheet-meta batch-meta"><div>'+multi(headsLabel,'b')+'<strong>'+heads+'두</strong></div><div>'+multi(periodLabel,'b')+'<strong>D-7 ~ D+28</strong></div></div><div class="sheet-unit">kg / 모돈 1두 · ต่อแม่สุกร 1 ตัว · mỗi nái · प्रति माउ</div><table class="schedule"><colgroup><col style="width:20%"><col style="width:19%"><col style="width:19%"><col style="width:19%"><col style="width:23%"></colgroup><thead><tr>'+[labels.day,labels.am,labels.pm,labels.total,['구간','ช่วง','Giai đoạn','अवधि']].map(k=>'<th>'+multi(k)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="3">분만 전 / ก่อนคลอด / Trước đẻ / ब्याउनुअघि (D-7 ~ D-1)</td><td>'+num(pre)+'</td><td></td></tr><tr><td colspan="3">포유 / ให้นม / Nuôi con / दूध खुवाउने (D-Day ~ D+28)</td><td>'+num(post)+'</td><td></td></tr><tr><td colspan="3">36일 합계 / รวม / Tổng / जम्मा</td><td>'+num(pre+post)+'</td><td></td></tr></tfoot></table><div class="notes"><p>※ D-Day = 분만일. 양자 이동 후 실제 포유두수 기준으로 선택. 식욕 저하·이상 시 관리자에게 보고하세요.</p><p lang="th">※ D-Day = วันคลอด เลือกตามจำนวนลูกสุกรที่เลี้ยงจริงหลังย้ายลูก หากกินลดลงหรือผิดปกติ ให้แจ้งผู้จัดการ</p><p lang="vi">※ D-Day = ngày đẻ. Chọn theo số con bú thực tế sau ghép đàn. Báo quản lý nếu nái ăn kém hoặc bất thường.</p><p lang="ne">※ D-Day = ब्याउने दिन। पाठापाठी सारेपछि वास्तविक दूध चुस्ने संख्या अनुसार छान्नुहोस्। दाना कम खाए वा असामान्य भए व्यवस्थापकलाई खबर गर्नुहोस्।</p></div></article>';
+}
+$('standardButtons').addEventListener('click',e=>{const btn=e.target.closest('[data-standard]');if(!btn)return;activeStandard=Number(btn.dataset.standard);activeIndividual=null;draw();$('preview').scrollIntoView({behavior:'smooth',block:'start'})});
+$('printStandardSelected').onclick=()=>{if(activeStandard!==null)window.print()};
+$('printStandardAll').onclick=()=>{$('standardBulk').innerHTML=[10,11,12,13,14].map(standardSheet).join('');document.body.classList.add('bulk-print');window.print()};
+window.addEventListener('afterprint',()=>{document.body.classList.remove('bulk-print');$('standardBulk').innerHTML=''});
 function drawIndividuals(){
 const asOf=valid($('asOf').value)?$('asOf').value:today();
 $('sowRows').innerHTML=individuals.map((x,i)=>{const d=diff(asOf,x.date),q=qty(d,x.heads),old=valid(x.checked)?qty(diff(x.checked,x.date),x.heads):null,comp=x.actual!==null&&old!==null?num(x.actual)+' kg / '+(old-x.actual>0?'+':'')+num(old-x.actual)+' kg ('+esc(x.checked)+')':'—';return '<tr class="'+(activeIndividual===x.id?'selected':'')+'"><td>'+esc(x.id)+'</td><td>'+x.date+'</td><td>'+x.heads+'</td><td>'+(d<0?'분만 전 '+d:d>27?'급이표 종료':(d+1)+'일차')+'</td><td>'+(q===null?'—':num(q/2))+'</td><td>'+(q===null?'—':num(q/2))+'</td><td>'+(q===null?'—':num(q))+'</td><td>'+comp+'</td><td><button data-sow-view="'+i+'">급이표</button> <button data-sow-edit="'+i+'">수정</button> <button data-sow-delete="'+i+'">삭제</button></td></tr>'}).join('')||'<tr><td colspan="9">등록된 개체 없음</td></tr>';
 }
 function persistIndividuals(){try{localStorage.setItem(IKEY,JSON.stringify(individuals));$('sowStatus').textContent='개체별 조정 설정 저장 완료 · 현재 브라우저';}catch(e){$('sowStatus').textContent='저장 불가 · 현재 화면에만 유지됩니다.'}}
 function resetSow(){editing=null;$('individualForm').reset();$('sowHeads').value='12'}
-$('individualForm').addEventListener('submit',e=>{e.preventDefault();const id=$('sowId').value.trim(),date=$('sowDate').value,heads=Number($('sowHeads').value),actual=$('sowActual').value===''?null:Number($('sowActual').value),checked=valid($('asOf').value)?$('asOf').value:today();if(!id||!valid(date)||!peak[heads]||(actual!==null&&(!Number.isFinite(actual)||actual<0||actual>30)))return;if(individuals.some(x=>x.id===id&&x.id!==editing)){ $('sowStatus').textContent='이미 등록된 개체입니다. 수정 버튼을 이용하세요.';return;}individuals=individuals.filter(x=>x.id!==editing);individuals.push({id,date,heads,actual,checked});activeIndividual=id;persistIndividuals();resetSow();draw()});
+$('individualForm').addEventListener('submit',e=>{e.preventDefault();const id=$('sowId').value.trim(),date=$('sowDate').value,heads=Number($('sowHeads').value),actual=$('sowActual').value===''?null:Number($('sowActual').value),checked=valid($('asOf').value)?$('asOf').value:today();if(!id||!valid(date)||!peak[heads]||(actual!==null&&(!Number.isFinite(actual)||actual<0||actual>30)))return;if(individuals.some(x=>x.id===id&&x.id!==editing)){ $('sowStatus').textContent='이미 등록된 개체입니다. 수정 버튼을 이용하세요.';return;}individuals=individuals.filter(x=>x.id!==editing);individuals.push({id,date,heads,actual,checked});activeStandard=null;activeIndividual=id;persistIndividuals();resetSow();draw()});
 $('sowReset').onclick=resetSow;
-$('sowRows').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=Number(b.dataset.sowView??b.dataset.sowEdit??b.dataset.sowDelete),x=individuals[i];if(!x)return;if(b.dataset.sowView!==undefined){activeIndividual=x.id;draw()}else if(b.dataset.sowEdit!==undefined){editing=x.id;$('sowId').value=x.id;$('sowDate').value=x.date;$('sowHeads').value=String(x.heads);$('sowActual').value=x.actual??'';if(valid(x.checked))$('asOf').value=x.checked;draw()}else if(confirm('이 개체 테스트 설정을 삭제할까요?')){individuals=individuals.filter(y=>y.id!==x.id);if(activeIndividual===x.id)activeIndividual=null;if(editing===x.id)resetSow();persistIndividuals();draw()}});
-function draw(){drawBatches();drawIndividuals();drawPreview()}
-$('batches').addEventListener('change',e=>{if(e.target.matches('[data-date]')){const i=Number(e.target.dataset.date);batches[i].date=valid(e.target.value)?e.target.value:'';selected=i;activeIndividual=null;save();draw()}else if(e.target.matches('[data-heads]')){const i=Number(e.target.dataset.heads);if(peak[e.target.value])batches[i].heads=Number(e.target.value);selected=i;activeIndividual=null;save();draw()}});
-$('batches').addEventListener('click',e=>{const el=e.target.closest('[data-select]');if(el){selected=Number(el.dataset.select);activeIndividual=null;draw()}});
+$('sowRows').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=Number(b.dataset.sowView??b.dataset.sowEdit??b.dataset.sowDelete),x=individuals[i];if(!x)return;if(b.dataset.sowView!==undefined){activeStandard=null;activeIndividual=x.id;draw()}else if(b.dataset.sowEdit!==undefined){editing=x.id;$('sowId').value=x.id;$('sowDate').value=x.date;$('sowHeads').value=String(x.heads);$('sowActual').value=x.actual??'';if(valid(x.checked))$('asOf').value=x.checked;draw()}else if(confirm('이 개체 테스트 설정을 삭제할까요?')){individuals=individuals.filter(y=>y.id!==x.id);if(activeIndividual===x.id)activeIndividual=null;if(editing===x.id)resetSow();persistIndividuals();draw()}});
+function draw(){drawBatches();drawIndividuals();drawPreview();$('printStandardSelected').disabled=activeStandard===null;$('standardButtons').querySelectorAll('[data-standard]').forEach(btn=>btn.classList.toggle('primary',Number(btn.dataset.standard)===activeStandard))}
+$('batches').addEventListener('change',e=>{if(e.target.matches('[data-date]')){const i=Number(e.target.dataset.date);batches[i].date=valid(e.target.value)?e.target.value:'';selected=i;activeStandard=null;activeIndividual=null;save();draw()}else if(e.target.matches('[data-heads]')){const i=Number(e.target.dataset.heads);if(peak[e.target.value])batches[i].heads=Number(e.target.value);selected=i;activeStandard=null;activeIndividual=null;save();draw()}});
+$('batches').addEventListener('click',e=>{const el=e.target.closest('[data-select]');if(el){selected=Number(el.dataset.select);activeStandard=null;activeIndividual=null;draw()}});
 $('asOf').addEventListener('change',draw);
 $('today').onclick=()=>{$('asOf').value=today();draw()};
-$('example').onclick=()=>{if(batches.some(x=>x.date)&&!confirm('현재 테스트 방 설정을 예시 날짜로 변경할까요?'))return;batches=empty().map((b,i)=>({...b,date:shift('2026-12-04',i*7)}));selected=0;activeIndividual=null;save();draw();};
+$('example').onclick=()=>{if(batches.some(x=>x.date)&&!confirm('현재 테스트 방 설정을 예시 날짜로 변경할까요?'))return;batches=empty().map((b,i)=>({...b,date:shift('2026-12-04',i*7)}));selected=0;activeStandard=null;activeIndividual=null;save();draw();};
 $('print').onclick=()=>{if(!$('print').disabled)window.print()};
 draw();
 })();
