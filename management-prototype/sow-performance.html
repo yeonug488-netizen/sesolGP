@@ -3,6 +3,14 @@ const sb=supabase.createClient('https://lmjubklvkstkmwywpmth.supabase.co','sb_pu
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt=n=>Number(n).toLocaleString('ko-KR'),avg=(a,b)=>b?(a/b).toFixed(2):'—',pct=(a,b)=>b?(100*a/b).toFixed(2)+'%':'—';let daily=[],details=[],exits=[],entries=[],selected='';const sum=rs=>rs.reduce((a,r)=>({n:a.n+(r.n??1),t:a.t+r.t,f:a.f+r.f,m:a.m+r.m}),{n:0,t:0,f:0,m:0});const group=(rs,key)=>{const m=new Map;for(const r of rs){const k=key(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r)}return [...m]};const table=(heads,rows)=>'<table><thead><tr>'+heads.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';const metrics=a=>[fmt(a.n),fmt(a.t),fmt(a.f),fmt(a.m),avg(a.t,a.n)];const heads=['구분','분만복수','총산','암컷','수컷','복당 총산'];const breed=id=>String(id).slice(0,2).toUpperCase();const pure=id=>['YY','LL'].includes(breed(id));const f1=id=>['LY','YL'].includes(breed(id));const breedMatch=(id,k)=>k==='all'||(k==='pure'?pure(id):k==='f1'?f1(id):k==='unknown'?!pure(id)&&!f1(id):breed(id)===k);const breedLabel=id=>pure(id)?'순종 '+breed(id):f1(id)?'F1 '+breed(id):'미분류';const inRange=r=>r.date>=$('from').value&&r.date<=$('to').value;async function load(){try{const files=['historical-farrow-sex-2026.json','farrow-detail-2026-early-268-417.json','farrow-detail-2026-early-118-267.json','farrow-detail-2026-early-1-117.json','farrow-detail-2025.json','farrow-detail-2026-sep-nov-1-151.json','farrow-detail-2026-gap-1-174.json','farrow-detail-2026-gap-175-324.json','gilt-entry-2026.json','sow-exit-2025-2026.json'];const all=await Promise.all(files.map(async f=>{const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw Error(f);return r.json()}));details=[...new Map(all.slice(1,-2).flatMap(x=>x.rows).map(r=>[r.id+'|'+r.date,r])).values()];entries=all.at(-2).rows;exits=all.at(-1).rows;baseDetails=[...details];baseEntries=[...entries];baseExits=[...exits];events=[];for(let offset=0;;offset+=500){const result=await sb.from('sow_management_events').select('*').order('event_date',{ascending:false}).order('id').order('kind').range(offset,offset+499);if(result.error)throw Error(result.error.message);events.push(...result.data);if(result.data.length<500)break;}details=[...new Map([...baseDetails,...events.filter(e=>e.kind==='farrow').map(e=>({...e,date:e.event_date}))].map(r=>[r.id+'|'+r.date,r])).values()];entries=[...baseEntries,...events.filter(e=>e.kind==='entry').map(e=>({id:e.id,date:e.event_date,source:pure(e.id)?'외부구입':'자체선발'}))];const classified=new Set(events.filter(e=>['sale','death','planned'].includes(e.kind)).map(e=>e.id+'|'+e.event_date));exits=[...baseExits.filter(e=>!classified.has(e.id+'|'+e.date)),...events.filter(e=>['sale','death'].includes(e.kind)).map(e=>({id:e.id,date:e.event_date,action:e.kind}))];renderEvents();renderCoverage();const byDate=group(details,r=>r.date).map(([date,rs])=>({date,...sum(rs)}));const dates=new Set(byDate.map(r=>r.date));daily=[...all[0].rows.filter(r=>!dates.has(r.date)),...byDate];$('status').textContent='자료 조회 완료 · 날짜별 집계 '+sum(daily).n+'복 / 개체별 원본 '+details.length+'복 · 2026년 5월 29일~9월 18일 원본 324복 추가';render()}catch(e){$('status').textContent='자료 조회 실패: '+e.message}}
 const planEntryAlias={"YY2602571":"YY26025071","YY2602548":"YY26025048","YY2602486":"YY26024086","YY2602471":"YY26024071","YY2602433":"YY26024033","YY2602430":"YY26024030","YY2602389":"YY26023089","YY2602331":"YY26023031","YY2602326":"YY26023026","YY2602314":"YY26023014","YY2602307":"YY26023007","LL2618966":"LL26189066","LL2618910":"LL26189010","LL2618877":"LL26188077","LL2618815":"LL26188015","LL2618813":"LL26188013","LL2618374":"LL26183074","YY2602918":"YY26029018","LL2619664":"LL26196064","LL2619561":"LL26195061","LL2619548":"LL26195048","LL2619545":"LL26195045","LL2619424":"LL26194024","LL2619407":"LL26194007","LL2619404":"LL26194004"};
 const planTemporaryExclusions=new Set(["YY26015015","YY26014094","LL26177057","YY26024070","YY2602470","YY2602332","YY26023032","YL26104075","YL26008095","YL26008079","YL26004035","YL26003002","YL26035066"]);
+const planBirthDates={"YY26044041":"2026-06-25","YY2604441":"2026-06-25","LL26211004":"2026-06-25","LL2621104":"2026-06-25","LL26210086":"2026-06-25","LL2621086":"2026-06-25","LL26210073":"2026-06-25","LL2621073":"2026-06-25","LL26210057":"2026-06-25","LL2621057":"2026-06-25","LL26210055":"2026-06-25","LL2621055":"2026-06-25","LL26210041":"2026-06-25","LL2621041":"2026-06-25","YY26044015":"2026-06-23","YY2604415":"2026-06-23","LL26212057":"2026-07-02","LL2621257":"2026-07-02","LL26209096":"2026-06-24","LL2620996":"2026-06-24","LL26209093":"2026-06-24","LL2620993":"2026-06-24","LL26209063":"2026-06-22","LL2620963":"2026-06-22","LL26209061":"2026-06-22","LL2620961":"2026-06-22","LL26207042":"2026-06-18","LL2620742":"2026-06-18","LL26207001":"2026-06-18","LL2620701":"2026-06-18","YY26038070":"2026-06-01","YY26038053":"2026-05-28","YY26038039":"2026-05-28","YY26038026":"2026-05-28","YY26038014":"2026-05-28","YY26038011":"2026-05-28","YY26037081":"2026-05-28","YY26037075":"2026-05-28","YY26037067":"2026-05-28","YY26037035":"2026-05-28","YY2603702":"2026-05-28","YY26037018":"2026-05-28","YY26037017":"2026-05-28","YY26037014":"2026-05-28","YY26037012":"2026-05-28","YY26037001":"2026-05-28","YY26037000":"2026-05-28","YY06037080":"2026-05-28","LL26203040":"2026-05-28","LL26203039":"2026-05-28","LL26203015":"2026-05-28","LL26202083":"2026-05-28","LL26202060":"2026-05-28","LL26202028":"2026-05-28","LL26202017":"2026-05-28","LL26202014":"2026-05-28","LL26202013":"2026-05-28","LL26202047":"2026-05-20","LL26199062":"2026-05-20","LL26201070":"2026-05-22","YY2603169":"2026-05-02","YY2603114":"2026-04-30","YY2603101":"2026-04-30","LL2619525":"2026-04-30","LL26195048":"2026-04-30","LL2619548":"2026-04-30","LL26195045":"2026-04-30","LL2619545":"2026-04-30","LL2619441":"2026-04-30","LL26194024":"2026-04-30","LL2619424":"2026-04-30","LL2619402":"2026-04-30","LL26194007":"2026-04-30","LL2619407":"2026-04-30","LL26194004":"2026-04-30","LL2619404":"2026-04-30","LL2619391":"2026-04-30","YY2603021":"2026-04-28","YY2602986":"2026-04-26","YY2602930":"2026-04-23","YY2602920":"2026-04-23","YY26029018":"2026-04-23","YY2602918":"2026-04-23","LL2619310":"2026-04-23","LL2619295":"2026-04-23","LL2619282":"2026-04-23","LL2619262":"2026-04-23","LL2619261":"2026-04-23","LL2619214":"2026-04-23","LL2619197":"2026-04-23","YY2602849":"2026-04-22","LL2619145":"2026-04-22","LL26196064":"2026-05-07","LL2619664":"2026-05-07","LL26195061":"2026-05-01","LL2619561":"2026-05-01","LL2619347":"2026-04-27","LL2619346":"2026-04-27","YY26025071":"2026-04-08","YY2602571":"2026-04-08","YY26025048":"2026-04-08","YY2602548":"2026-04-08","YY26024086":"2026-04-06","YY2602486":"2026-04-06","YY26024071":"2026-04-06","YY2602471":"2026-04-06","YY26024070":"2026-04-06","YY26024033":"2026-04-02","YY2602433":"2026-04-02","YY26024030":"2026-04-02","YY2602430":"2026-04-02","YY26023089":"2026-04-02","YY2602389":"2026-04-02","YY26023032":"2026-03-31","YY2602332":"2026-03-31","YY26023031":"2026-03-31","YY2602331":"2026-03-31","YY26023026":"2026-03-31","YY2602326":"2026-03-31","YY26023014":"2026-03-31","YY2602314":"2026-03-31","YY26023007":"2026-03-31","LL26189066":"2026-04-16","LL2618966":"2026-04-16","LL26189010":"2026-04-13","LL2618910":"2026-04-13","LL26188077":"2026-04-09","LL2618877":"2026-04-09","LL26188015":"2026-04-09","LL2618815":"2026-04-09","LL26188013":"2026-04-09","LL2618813":"2026-04-09","LL26187051":"2026-04-03","LL26183074":"2026-03-24","LL2618374":"2026-03-24","YL26041092":"2026-04-10"};
+function planBirthFromNote(note){return String(note||'').match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0]||''}
+function planEntryBirth(e,events){
+ const noteBirth=events.filter(x=>x.kind==='entry'&&(x.id===e.id||x.id===e.sourceEntryId)&&x.event_date===e.date).map(x=>planBirthFromNote(x.note)).find(Boolean);
+ const d=noteBirth||e.birthDate||e.birth||planBirthDates[e.id]||planBirthDates[e.sourceEntryId]||'';
+ return /^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&d<=e.date?d:'';
+}
+function planAge(g,date){return g.birthDate?planDiff(date,g.birthDate):155+planDiff(date,g.entry||g.date)}
 function resolvePlanEntries(entries,events,details,exits){
  const existing=new Set(entries.map(x=>x.id)), activity=new Set([...details,...exits].map(x=>x.id));
  for(const e of events)if(e.kind!=='entry')activity.add(e.id);
@@ -12,7 +20,7 @@ function resolvePlanEntries(entries,events,details,exits){
   if(!id||existing.has(id)||used.has(id)||activity.has(e.id)||!events.some(r=>r.id===id&&r.kind==='mate'&&r.event_date>=e.date))return e;
   used.add(id);matched.push({from:e.id,to:id,date:e.date});return {...e,id,sourceEntryId:e.id};
  });
- return {rows,matched};
+ return {rows:rows.map(e=>({...e,birthDate:planEntryBirth(e,events)})),matched};
 }
 const planDay=(date,n)=>new Date(Date.parse(date+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 const planDiff=(a,b)=>(Date.parse(a)-Date.parse(b))/86400000;
@@ -43,7 +51,7 @@ function calculateBreedingPlan({asOf,details,entries,exits,events}){
   if(exitMap.has(id))continue;
   const en=inMap.get(id),f=previousF.get(id),m0=previousM.get(id),m=m0&&m0.date>=(en?.date||'')?m0:null;
   const latest=[f?.date||'',m?.date||'',en?.date||''].sort().at(-1);if(!latest)continue;
-  if(en&&!f&&!m&&(planTemporaryExclusions.has(id)||planTemporaryExclusions.has(en.sourceEntryId))){temporaryExcluded.push({...base(id,f,m,en),kind:'교배계획 제외',date:'',age:155+planDiff(asOf,en.date),reason:'개체 확인 전 임시 제외 · 교배·분만기록 확인 후 재산출'});continue}
+  if(en&&!f&&!m&&(planTemporaryExclusions.has(id)||planTemporaryExclusions.has(en.sourceEntryId))){temporaryExcluded.push({...base(id,f,m,en),kind:'교배계획 제외',date:'',age:planAge(en,asOf),birthDate:en.birthDate,reason:'개체 확인 전 임시 제외 · 교배·분만기록 확인 후 재산출'});continue}
   if(planDiff(asOf,latest)>=180)continue;
   const row=base(id,f,m,en),acc=accidentMap.get(id),planned=plannedMap.get(id);
   const sendReview=(kind,reason,date='',extra={})=>review.push({...row,kind,reason,date,...extra});
@@ -75,16 +83,17 @@ function calculateBreedingPlan({asOf,details,entries,exits,events}){
    const wean=planWean(due);add('경산돈',planDay(wean,4),'교배 '+md+' · 분만 예정 '+due+' · 이유 예정 '+wean);continue;
   }
   if(en){
-   const age=155+planDiff(asOf,en.date),windowStart=planDay(en.date,85),windowEnd=planDay(en.date,95),date=planDay(en.date,93),extra={age,window:windowStart+'~'+windowEnd};
+   const age=planAge(en,asOf),birthBase=en.birthDate||planDay(en.date,-155),windowStart=planDay(birthBase,240),windowEnd=planDay(birthBase,250),date=planDay(birthBase,248),extra={age,birthDate:en.birthDate,ageBase:birthBase,window:windowStart+'~'+windowEnd};
    const first=windowStart<asOf?asOf:windowStart,last=planned&&planned.date<=end?planDay(planned.date,-1):end;
+   if(first>end)continue;
    if(last<first){sendReview('도태예정','도태예정 '+planned.date+' · 교배 배정 불가',date,extra);continue}
-   if(first<=end)giltPool.push({...row,...extra,kind:'후보돈',first,last,preferred:date,windowStart,windowEnd,reason:'전입 '+en.date+' · 155일령 입식 가정'});
+   if(first<=end)giltPool.push({...row,...extra,kind:'후보돈',first,last,preferred:date,windowStart,windowEnd,reason:'전입 '+en.date+(en.birthDate?' · 생년월일 '+en.birthDate:' · 155일령 입식 가정')});
   }
  }
  // Allocate chronologically, oldest eligible gilt first; no 250-day cutoff.
  const slots=weeks.map(w=>Math.max(0,25-w.actual.length-w.expected.length));
  const assigned=weeks.map(()=>[]), booked=new Set();
- const sorted=[...giltPool].sort((a,b)=>a.entry.localeCompare(b.entry)||a.id.localeCompare(b.id));
+ const sorted=[...giltPool].sort((a,b)=>a.ageBase.localeCompare(b.ageBase)||a.id.localeCompare(b.id));
  weeks.forEach((w,i)=>{
   const weekEnd=planDay(w.start,6);
   for(const g of sorted){
@@ -93,7 +102,7 @@ function calculateBreedingPlan({asOf,details,entries,exits,events}){
    const from=[w.start,g.first].sort().at(-1),to=[weekEnd,g.last,end].sort()[0];
    if(from>to)continue;
    const date=g.preferred<from?from:g.preferred>to?to:g.preferred;
-   const age=155+planDiff(date,g.entry);
+   const age=planAge(g,date);
    assigned[i].push({g,option:{i,date}});booked.add(g.id);
    w.expected.push({...g,date,age,reason:g.reason+' · 목표 부족분 배정 · 예상 교배일령 '+age+'일'+(age>250?' · 교배 지연 우선 배정':'')});
   }
@@ -107,7 +116,7 @@ function calculateBreedingPlan({asOf,details,entries,exits,events}){
  weeks.forEach((w,i)=>{
   w.pureAvailable=giltPool.filter(g=>/^(YY|LL)/.test(g.id)&&g.first<=planDay(w.start,6)&&g.last>=w.start&&(!allocatedWeek.has(g.id)||allocatedWeek.get(g.id)>=i));
   w.pureRemaining=w.pureAvailable.filter(g=>allocatedWeek.get(g.id)!==i);
-  w.pureOverdue=w.pureRemaining.filter(g=>155+planDiff(planDay(w.start,6),g.entry)>250);
+  w.pureOverdue=w.pureRemaining.filter(g=>planAge(g,planDay(w.start,6))>250);
  });
  for(const w of weeks){w.actual.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));w.expected.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))}
  review.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||a.id.localeCompare(b.id));
@@ -131,7 +140,7 @@ function pureBreedingCohorts({asOf,entries,events,details,exits,result}){
  for(const e of em.values()){
   const mate=lastMate.get(e.id)||'',farrow=lastFarrow.get(e.id)||'',plan=assigned.get(e.id);
   const state=exitSet.has(e.id)?'도태·폐사':mate>=e.date||farrow>=e.date?'교배·분만 등록':excluded.has(e.id)?'임시 제외':plan?'교배 배정':waiting.has(e.id)?'배정대기':'기타 확인';
-  const row={...e,mate,farrow,state,week:plan?.week||waiting.get(e.id)||'',datePlan:plan?.date||'',age:plan?.age??155+planDiff(asOf,e.date)};
+  const row={...e,mate,farrow,state,week:plan?.week||waiting.get(e.id)||'',datePlan:plan?.date||'',age:plan?.age??planAge(e,asOf)};
   if(!groups.has(e.date))groups.set(e.date,[]);groups.get(e.date).push(row);
  }
  return [...groups].sort((a,b)=>a[0].localeCompare(b[0]));
@@ -146,7 +155,7 @@ function renderPureBreedingMatch(asOf,result){
  const renderDetails=()=>{
   const g=groups.find(([d])=>d===selectedPureEntry);if(!g){panel.hidden=true;return}
   panel.hidden=false;const v=[...g[1]].sort((a,b)=>a.state.localeCompare(b.state)||a.id.localeCompare(b.id));
-  panel.innerHTML='<h4>'+esc(g[0])+' 순종 개체별 대조 ('+v.length+'두)</h4><div class="planScroll">'+table(['개체번호','원본번호(다를 때)','구분','최근 교배일','최근 분만일','배정 주차','예상/현재 추정일령'],v.map(x=>[x.id,x.sourceEntryId||'—',x.state,x.mate||'—',x.farrow||'—',x.week||'—',x.age]))+'</div>';
+  panel.innerHTML='<h4>'+esc(g[0])+' 순종 개체별 대조 ('+v.length+'두)</h4><div class="planScroll">'+table(['개체번호','원본번호(다를 때)','구분','최근 교배일','최근 분만일','생년월일','배정 주차','예상/현재 일령'],v.map(x=>[x.id,x.sourceEntryId||'—',x.state,x.mate||'—',x.farrow||'—',x.birthDate||'미등록(155일령 가정)',x.week||'—',x.age]))+'</div>';
  };
  el.querySelectorAll('tbody tr').forEach((tr,i)=>{if(i>=groups.length)return;const d=groups[i][0],btn=document.createElement('button');btn.type='button';btn.className='parityLink';btn.textContent=d;btn.onclick=()=>{selectedPureEntry=selectedPureEntry===d?'':d;renderDetails()};tr.cells[0].replaceChildren(btn)});
  renderDetails();
@@ -161,10 +170,10 @@ function renderBreedingPlan(){
  const amount=w=>w.actual.length+w.expected.length;
  const list=weeks.map(w=>[w.start+' ~ '+planDay(w.start,6).slice(5),w.actual.length,w.expected.filter(x=>x.kind==='경산돈').length,w.expected.filter(x=>x.kind==='재발돈').length,w.pureAvailable.length,w.expected.filter(x=>x.kind==='후보돈'&&pure(x.id)).length,w.pureRemaining.length,w.expected.filter(x=>x.kind==='후보돈'&&f1(x.id)).length,w.expected.filter(x=>x.kind==='후보돈'&&!pure(x.id)&&!f1(x.id)).length,amount(w),25,amount(w)-25,w.pureOverdue.length]);
  const purePlanned=weeks.reduce((n,w)=>n+w.expected.filter(x=>x.kind==='후보돈'&&pure(x.id)).length,0);
- $('breedingPlan').innerHTML='<div class="stats"><div class="stat">12주 내 교배가능 순종 후보돈<strong>'+planResult.pureCandidates+'두</strong></div><div class="stat">12주 교배예정<strong>'+purePlanned+'두</strong></div><div class="stat">12주 후 미배정<strong>'+(planResult.pureCandidates-purePlanned)+'두</strong></div></div><div class="planScroll">'+table(['교배 주차 (월~일)','실제 교배','경산돈 예정','재발돈 예정','순종 교배가능','순종 교배예정','교배 후 남는 두수','자체선발 F1','미분류 후보돈','실적+예정','목표','목표 대비','251일령 이상 미교배'],list.map(r=>[...r.slice(0,11),r[11]===0?'충족':r[11]>0?'+'+r[11]:String(r[11]),r[12]]))+'</div><p class="note">실제 교배와 경산돈·재발돈 예정을 먼저 반영하고, 후보돈은 240일령부터 교배 가능하며 주당 25복 부족분을 일령 높은 순서로 배정합니다. 251일령 이상도 제외하지 않고 우선 교배 대상으로 봅니다. 순종 교배가능은 해당 주 240일령 이상 미배정 두수, 순종 교배예정은 이번 주 교배할 두수, 교배 후 남는 두수는 교배가능 두수에서 이번 주 교배예정을 뺀 나머지입니다. 이월 두수는 다음 주에 다시 반영되며 도태예정은 제외합니다. 교배가능·이월 및 251일령 이상 미교배는 주차 간 중복될 수 있어 합산하지 않습니다. 실제 교배는 같은 주 동일 개체 1복으로 집계합니다. 이번 주 예정일이 지나도 실제 교배 미등록 개체는 주차 계획에 유지하며, 이전 주 미등록·미임·유산·장기 분만 미확인·도태예정 개체는 확인 목록에서 검토합니다. 다음 주 이후는 아직 발생하지 않은 사고나 분만 결과에 따라 바뀝니다.</p>';
- const rows=(items)=>table(['개체번호','품종','현재 산차','구분','예정/기록일','복당 총산','전입일','추정일령','확인 근거'],items.map(x=>[x.id,breedLabel(x.id),x.parity,x.kind,x.date||'미확인',x.average,x.entry||'—',x.age??'—',x.reason+(x.window?' · '+x.window:'')]));
+ $('breedingPlan').innerHTML='<div class="stats"><div class="stat">12주 내 교배가능 순종 후보돈<strong>'+planResult.pureCandidates+'두</strong></div><div class="stat">12주 교배예정<strong>'+purePlanned+'두</strong></div><div class="stat">12주 후 미배정<strong>'+(planResult.pureCandidates-purePlanned)+'두</strong></div></div><div class="planScroll">'+table(['교배 주차 (월~일)','실제 교배','경산돈 예정','재발돈 예정','순종 교배가능','순종 교배예정','교배 후 남는 두수','자체선발 F1','미분류 후보돈','실적+예정','목표','목표 대비','251일령 이상 미교배'],list.map(r=>[...r.slice(0,11),r[11]===0?'충족':r[11]>0?'+'+r[11]:String(r[11]),r[12]]))+'</div><p class="note">실제 교배와 경산돈·재발돈 예정을 먼저 반영하고, 후보돈은 등록 생년월일로 일령을 계산합니다(미등록 개체만 입식 155일령 가정). 240일령부터 교배 가능하며 주당 25복 부족분을 일령 높은 순서로 배정합니다. 251일령 이상도 제외하지 않고 우선 교배 대상으로 봅니다. 순종 교배가능은 해당 주 240일령 이상 미배정 두수, 순종 교배예정은 이번 주 교배할 두수, 교배 후 남는 두수는 교배가능 두수에서 이번 주 교배예정을 뺀 나머지입니다. 이월 두수는 다음 주에 다시 반영되며 도태예정은 제외합니다. 교배가능·이월 및 251일령 이상 미교배는 주차 간 중복될 수 있어 합산하지 않습니다. 실제 교배는 같은 주 동일 개체 1복으로 집계합니다. 이번 주 예정일이 지나도 실제 교배 미등록 개체는 주차 계획에 유지하며, 이전 주 미등록·미임·유산·장기 분만 미확인·도태예정 개체는 확인 목록에서 검토합니다. 다음 주 이후는 아직 발생하지 않은 사고나 분만 결과에 따라 바뀝니다.</p>';
+ const rows=(items)=>table(['개체번호','품종','현재 산차','구분','예정/기록일','복당 총산','전입일','생년월일','일령','확인 근거'],items.map(x=>[x.id,breedLabel(x.id),x.parity,x.kind,x.date||'미확인',x.average,x.entry||'—',x.birthDate||'—',x.age??'—',x.reason+(x.window?' · '+x.window:'')]));
  const panel=$('breedingPlanIndividuals');
- const showWeek=()=>{const w=weeks.find(x=>x.start===selectedPlanWeek);if(!w){panel.hidden=true;return}panel.hidden=false;panel.innerHTML='<h3>'+esc(w.start)+' 교배 개체 ('+amount(w)+'복)</h3><div class="planScroll">'+rows([...w.actual,...w.expected,...w.unassigned])+'</div><h4>순종 가용 후보돈 ('+w.pureAvailable.length+'두)</h4><div class="planScroll">'+table(['입식일','개체번호','교배 가능 시작일','주말 추정일령','이번 주 배정 여부'],w.pureAvailable.map(x=>[x.entry,x.id,x.windowStart||'—',155+planDiff(planDay(w.start,6),x.entry),w.pureRemaining.some(g=>g.id===x.id)?'다음 주 이월':'교배예정']))+'</div>';};
+ const showWeek=()=>{const w=weeks.find(x=>x.start===selectedPlanWeek);if(!w){panel.hidden=true;return}panel.hidden=false;panel.innerHTML='<h3>'+esc(w.start)+' 교배 개체 ('+amount(w)+'복)</h3><div class="planScroll">'+rows([...w.actual,...w.expected,...w.unassigned])+'</div><h4>순종 가용 후보돈 ('+w.pureAvailable.length+'두)</h4><div class="planScroll">'+table(['입식일','개체번호','생년월일','교배 가능 시작일','주말 일령','이번 주 배정 여부'],w.pureAvailable.map(x=>[x.entry,x.id,x.birthDate||'미등록(155일령 가정)',x.windowStart||'—',planAge(x,planDay(w.start,6)),w.pureRemaining.some(g=>g.id===x.id)?'다음 주 이월':'교배예정']))+'</div>';};
  $('breedingPlan').querySelectorAll('tbody tr').forEach((tr,i)=>{const w=weeks[i],btn=document.createElement('button');btn.type='button';btn.className='parityLink';btn.textContent=list[i][0];btn.onclick=()=>{selectedPlanWeek=selectedPlanWeek===w.start?'':w.start;showWeek()};tr.cells[0].replaceChildren(btn);tr.cells[11].className=amount(w)<25?'planShort':'planMet'});
  showWeek();
  $('breedingExcludedTitle').textContent='교배계획 임시 제외 ('+temporaryExcluded.length+'두 · 원본 기록 유지)';
