@@ -63,6 +63,9 @@ const shift=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString()
 const diff=(a,b)=>(Date.parse(a+'T00:00:00Z')-Date.parse(b+'T00:00:00Z'))/86400000;
 const base=[2,2,2,2.5,3,3.5,4,4.5,5,5,5.5,6,6.5,7,7.5,8,8.5,8.5];
 const peak={10:6.5,11:7,12:7.5,13:8,14:8.5};
+const highThreshold=heads=>Math.max(7.5,peak[heads]);
+const highLabels=heads=>{const n=String(highThreshold(heads)),ne=n.replace(/[0-9]/g,d=>'०१२३४५६७८९'[Number(d)]).replace('.','.');
+return [n+'kg 이상',n+' กก. ขึ้นไป','Từ '+n.replace('.',',')+' kg',ne+' kg वा बढी']};
 const qty=(offset,heads)=>offset< -7||offset>27?null:offset<0?(offset<=-4?2.8:2.6):Math.min(base[Math.min(offset,17)],peak[heads]);
 const num=v=>v.toFixed(2);
 const empty=()=>Array.from({length:6},()=>({date:'',heads:12}));
@@ -102,10 +105,10 @@ let rows='',pre=0,post=0;
 const phaseLabels={
 'pre-phase':['분만 전','ก่อนคลอด','Trước đẻ','ब्याउनुअघि'],
 'feeding-phase':['포유 급이','ให้อาหารแม่สุกรให้นม','Cho nái nuôi con ăn','दूध खुवाउने माउको दाना'],
-'high-phase':['7.5kg 이상','7.5 กก. ขึ้นไป','Từ 7,5 kg','७.५ kg वा बढी']
+'high-phase':highLabels(b.heads)
 };
 for(let d=-7;d<=27;d++){const date=shift(b.date,d),q=qty(d,b.heads);if(d<0)pre+=q;else post+=q;
-const phase=x=>x< -7||x>27?'outside':x<0?'pre-phase':qty(x,b.heads)>=7.5?'high-phase':'feeding-phase';
+const phase=x=>x< -7||x>27?'outside':x<0?'pre-phase':qty(x,b.heads)>=highThreshold(b.heads)?'high-phase':'feeding-phase';
 const group=phase(d),classes=[group,d===-7?'entry-highlight':'',d===0?'birth-highlight':'',phase(d-1)!==group?'phase-start':'',phase(d+1)!==group?'phase-end':'',date===$('asOf').value?'today':''].join(' ');
 let span=1;if(phase(d-1)!==group)while(phase(d+span)===group)span++;
 rows+='<tr class="'+classes+'"><td>'+date.slice(5).replace('-','/')+'</td><td><span class="age-tag">('+(d<0?'−'+(-d):d+1)+')</span></td><td>'+num(q/2)+'</td><td>'+num(q/2)+'</td><td>'+num(q)+'</td>'+(phase(d-1)!==group?'<td rowspan="'+span+'" class="phase-label">'+multi(phaseLabels[group])+'</td>':'')+'</tr>';
@@ -117,9 +120,9 @@ function standardSheet(heads){
  const headsLabel=['포유두수','จำนวนลูกสุกรที่เลี้ยง','Số con đang bú','दूध चुस्ने पाठापाठी'];
  const headsRange=heads===10?['10두 이하','ไม่เกิน 10 ตัว','10 con trở xuống','१० वा कम']:heads===14?['14두 이상','14 ตัวขึ้นไป','14 con trở lên','१४ वा बढी']:null;
  const periodLabel=['분만일 기준','อ้างอิงวันคลอด','Theo ngày đẻ','ब्याउने दिनको आधारमा'];
- const phaseLabels={'pre-phase':['분만 전','ก่อนคลอด','Trước đẻ','ब्याउनुअघि'],'feeding-phase':['포유 급이','ให้อาหารแม่สุกรให้นม','Cho nái nuôi con ăn','दूध खुवाउने माउको दाना'],'high-phase':['7.5kg 이상','7.5 กก. ขึ้นไป','Từ 7,5 kg','७.५ kg वा बढी']};
+ const phaseLabels={'pre-phase':['분만 전','ก่อนคลอด','Trước đẻ','ब्याउनुअघि'],'feeding-phase':['포유 급이','ให้อาหารแม่สุกรให้นม','Cho nái nuôi con ăn','दूध खुवाउने माउको दाना'],'high-phase':highLabels(heads)};
  const amount=d=>qty(Math.min(d,27),heads);
- const phase=d=>d< -7||d>28?'outside':d<0?'pre-phase':amount(d)>=7.5?'high-phase':'feeding-phase';
+ const phase=d=>d< -7||d>28?'outside':d<0?'pre-phase':amount(d)>=highThreshold(heads)?'high-phase':'feeding-phase';
  let rows='',pre=0,post=0;
  for(let d=-7;d<=28;d++){
   const q=amount(d),group=phase(d),first=phase(d-1)!==group;let span=1;if(first)while(phase(d+span)===group)span++;
