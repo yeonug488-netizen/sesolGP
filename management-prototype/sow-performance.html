@@ -49,7 +49,8 @@ function calculateBreedingPlan({asOf,details,entries,exits,events}){
   const sendReview=(kind,reason,date='',extra={})=>review.push({...row,kind,reason,date,...extra});
   const add=(kind,date,reason,extra={})=>{
    if(planned&&planned.date<=date){sendReview('도태예정','도태예정 '+planned.date+' · 계획 제외',date,extra);return}
-   if(date<asOf){sendReview(kind,reason+' · 예정일 경과, 실제 상태 확인',date,extra);return}
+   if(date<start){sendReview(kind,reason+' · 이전 주 예정일 경과, 실제 상태 확인',date,extra);return}
+   if(date<asOf)reason+=' · 이번 주 예정일 경과, 실제 교배 미확인';
    if(date>end)return;
    if(currentMatings.has(id+'|'+planWeek(date))){return}
    if(candidates.has(id))return;
@@ -125,7 +126,7 @@ function renderBreedingPlan(){
  $('breedingPlanStatus').textContent='계획 기준일 '+asOf+' · 최근 교배 등록 '+latest('mate')+' · 최근 분만 등록 '+(details.filter(e=>e.date<=asOf).map(e=>e.date).sort().at(-1)||'없음')+' · 최근 사고 등록 '+latest('accident')+' · 개체번호 추정 연결 '+matched.length+'두 · 임시 제외 '+temporaryExcluded.length+'두 · 확인 대상은 예상 합계에서 제외'+(latest('mate')<weeks[0].start?' · 이번 주 교배 기록 미등록: 배정은 잠정치':'');
  const amount=w=>w.actual.length+w.expected.length;
  const list=weeks.map(w=>[w.start+' ~ '+planDay(w.start,6).slice(5),w.actual.length,w.expected.filter(x=>x.kind==='경산돈').length,w.expected.filter(x=>x.kind==='후보돈'&&pure(x.id)).length,w.expected.filter(x=>x.kind==='후보돈'&&f1(x.id)).length,w.expected.filter(x=>x.kind==='후보돈'&&!pure(x.id)&&!f1(x.id)).length,w.expected.filter(x=>x.kind==='재발돈').length,amount(w),25,amount(w)-25,w.unassigned.length]);
- $('breedingPlan').innerHTML='<div class="planScroll">'+table(['교배 주차 (월~일)','실제 교배','경산돈 예정','순종 후보돈','자체선발 F1','미분류 후보돈','재발돈 예정','실적+예정','목표','목표 대비','배정대기 후보돈'],list.map(r=>[...r.slice(0,9),r[9]===0?'충족':r[9]>0?'+'+r[9]:String(r[9]),r[10]]))+'</div><p class="note">실제 교배와 경산돈·재발돈 예정을 먼저 반영하고, 후보돈은 240~250일령 내에서 주당 25복 부족분만 배정합니다. 적정일령 안에 배정하지 못한 후보돈은 마지막 가능 주의 배정대기로 표시하며 합계에 포함하지 않습니다. 실제 교배는 같은 주 동일 개체 1복으로 집계합니다. 예정일 경과, 미임·유산, 장기 분만 미확인, 도태예정 개체는 아래 확인 목록에서 검토합니다. 다음 주 이후는 아직 발생하지 않은 사고나 분만 결과에 따라 바뀝니다.</p>';
+ $('breedingPlan').innerHTML='<div class="planScroll">'+table(['교배 주차 (월~일)','실제 교배','경산돈 예정','순종 후보돈','자체선발 F1','미분류 후보돈','재발돈 예정','실적+예정','목표','목표 대비','배정대기 후보돈'],list.map(r=>[...r.slice(0,9),r[9]===0?'충족':r[9]>0?'+'+r[9]:String(r[9]),r[10]]))+'</div><p class="note">실제 교배와 경산돈·재발돈 예정을 먼저 반영하고, 후보돈은 240~250일령 내에서 주당 25복 부족분만 배정합니다. 적정일령 안에 배정하지 못한 후보돈은 마지막 가능 주의 배정대기로 표시하며 합계에 포함하지 않습니다. 실제 교배는 같은 주 동일 개체 1복으로 집계합니다. 이번 주 예정일이 지나도 실제 교배 미등록 개체는 주차 계획에 유지하며, 이전 주 미등록·미임·유산·장기 분만 미확인·도태예정 개체는 확인 목록에서 검토합니다. 다음 주 이후는 아직 발생하지 않은 사고나 분만 결과에 따라 바뀝니다.</p>';
  const rows=(items)=>table(['개체번호','품종','현재 산차','구분','예정/기록일','복당 총산','전입일','추정일령','확인 근거'],items.map(x=>[x.id,breedLabel(x.id),x.parity,x.kind,x.date||'미확인',x.average,x.entry||'—',x.age??'—',x.reason+(x.window?' · '+x.window:'')]));
  const panel=$('breedingPlanIndividuals');
  const showWeek=()=>{const w=weeks.find(x=>x.start===selectedPlanWeek);if(!w){panel.hidden=true;return}panel.hidden=false;panel.innerHTML='<h3>'+esc(w.start)+' 교배 개체 ('+amount(w)+'복)</h3><div class="planScroll">'+rows([...w.actual,...w.expected,...w.unassigned])+'</div>';};
