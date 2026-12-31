@@ -318,7 +318,7 @@ if(['#analytics','#farmSchedule','#earStatus'].includes(location.hash)){document
 </script><script>
 (function(){
 const fields=['mating','conception_pregnant','conception_failed','farrow_sows','total_born','live_born','death_suckling','death_weaned','death_growing','sale_f1','sale_piglets','sale_fattening','sale_other'];
-let imported=[],embeddedRows=[],liveReports=[];let autoEnd=true;document.getElementById('anTo').value=dailyToday();const $a=id=>document.getElementById(id),n=x=>Number(x)||0;
+let imported=[],embeddedRows=[],liveReports=[];let autoEnd=true;document.getElementById('anFrom').value=dailyToday().slice(0,4)+'-01-01';document.getElementById('anTo').value=dailyToday();const $a=id=>document.getElementById(id),n=x=>Number(x)||0;
 async function refreshLiveReports(){
  try{
  if(autoEnd)$a('anTo').value=dailyToday();const url='https://lmjubklvkstkmwywpmth.supabase.co/rest/v1/daily_reports?select=report_date,sheet_data&report_date=gte.2026-11-01&order=report_date.asc&limit=10000';
@@ -430,11 +430,11 @@ const historicalCull2026={...({1:0,2:9,3:0,4:8,5:8,6:8,7:0,8:16,9:25,10:7}),...{
 const historicalMonthlySales2026={"1":{"sale_f1":31,"sale_piglets":200,"sale_fattening":155},"2":{"sale_f1":150,"sale_piglets":581,"sale_fattening":180},"3":{"sale_f1":165,"sale_piglets":499,"sale_fattening":210},"4":{"sale_f1":251,"sale_piglets":200,"sale_fattening":212},"5":{"sale_f1":260,"sale_piglets":600,"sale_fattening":276},"6":{"sale_f1":270,"sale_piglets":400,"sale_fattening":191},"7":{"sale_f1":368,"sale_piglets":200,"sale_fattening":88},"8":{"sale_f1":105,"sale_piglets":590,"sale_fattening":119},"9":{"sale_f1":366,"sale_piglets":200,"sale_fattening":134},"10":{"sale_f1":230,"sale_piglets":600,"sale_fattening":63}};
 function renderMonthlySales(){
  const data=source();
- const years=[...new Set(data.map(r=>Number(r.date.slice(0,4))).filter(y=>y>=2026))].sort((a,b)=>a-b);
+ const years=[...new Set([2026,Number(dailyToday().slice(0,4)),...data.map(r=>Number(r.date.slice(0,4))).filter(y=>y>=2026)])].sort((a,b)=>a-b);
  if(!years.length)years.push(2026);
  const sel=$a('salesYear'),prev=Number(sel.value);
  sel.innerHTML=years.map(y=>'<option value="'+y+'">'+y+'년</option>').join('');
- const chosen=years.includes(prev)?prev:years[years.length-1];sel.value=chosen;
+ const chosen=years.includes(prev)?prev:Number(dailyToday().slice(0,4));sel.value=chosen;
  const months=Array.from({length:12},(_,i)=>i+1);
  const header=months.map(m=>'<th>'+m+'월</th>').join('');
  $a('monthlySalesHead').innerHTML='<tr><th>구분</th>'+header+'<th>합계</th></tr>';
