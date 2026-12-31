@@ -8,7 +8,7 @@ const stageOf=a=>a>=0&&a<=28?'suckling':a>=29&&a<=70?'weaned':a>=71?'growing':nu
 const bucketOf=a=>a>=0&&a<=28?0:a>=29&&a<=40?29:a>=41&&a<=70?41+10*Math.floor((a-41)/10):a>=71?71+20*Math.floor((a-71)/20):null;
 const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))&&Number.isFinite(Date.parse(d));
 const normalizedTag=t=>String(t||'').trim().padStart(6,'0');
-const soldKeys=new Set(vouchers.flatMap(v=>(v.payload?.entries||[]).filter(e=>e.tag&&validDate(e.birth)).map(e=>String(e.birth).slice(0,4)+':'+normalizedTag(e.tag))));
+const soldKeys=new Set(vouchers.flatMap(v=>(v.payload?.entries||[]).filter(e=>e.tag&&validDate(e.birth)).map(e=>String(e.earYear||String(e.birth).slice(0,4))+':'+normalizedTag(e.tag))));
 const linkedDeaths=new Map(),seenDeaths=new Set();let deathExact=0,deathEstimated=0,deathUnlinked=0,deathPending=0,deathQuota=0,deathNoCohort=0;
 for(const e of earDeaths){
  const id=e.work_year+':'+normalizedTag(e.tag);if(seenDeaths.has(id))continue;seenDeaths.add(id);
