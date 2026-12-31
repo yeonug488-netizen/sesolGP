@@ -90,5 +90,6 @@ $('bulkPreview').onclick=bulkCheck;
 for(const id of ['bulkText','bulkSupplier'])$(id).addEventListener('input',()=>{$('bulkSave').disabled=true;$('bulkStatus').textContent='변경됨: 등록 전 확인을 다시 실행하세요.'});
 $('bulkSave').onclick=async()=>{if(bulkBusy||bulkSignature!==JSON.stringify([$('bulkText').value,$('bulkSupplier').value.trim()]))return;bulkBusy=true;$('bulkSave').disabled=true;try{await load();if(!bulkCheck())return;const rows=bulkReady.map(x=>({...x,source_key:'bulk-'+crypto.randomUUID()}));const {error}=await db.from('management_medicine_purchases').insert(rows);if(error)throw error;const last=rows.map(x=>x.purchase_date).sort().at(-1);$('year').value=last.slice(0,4);await load();refreshDetailMonths();refreshProductMonths();$('month').value=last.slice(5,7);$('detailMonth').value=last.slice(5,7);$('productMonth').value=last.slice(5,7);render();$('bulkText').value='';$('bulkRows').innerHTML='';$('bulkStatus').textContent='서버 등록 완료: '+rows.length+'건 / '+fmt(rows.reduce((n,x)=>n+x.amount,0))+'원';bulkReady=[]}catch(e){$('bulkStatus').textContent='등록 또는 재조회 실패: '+e.message+' (재시도 전 등록 전 확인 실행)'}finally{bulkBusy=false;$('bulkSave').disabled=true}};
 
+$('year').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}).slice(0,4);
 Promise.all([load(),loadSubsidies()]).catch(e=>$('status').textContent='클라우드 조회 실패: '+e.message);
 </script></body></html>
